@@ -32,12 +32,19 @@
 - Integración de la evaluación y las alertas en `MetricsPipeline`, con `Assessment` y `AlertEvent` en cada actualización.
 - Panel de estado, nivel y motivo en el overlay, con indicador `(PAUSA)` y explicación del PERCLOS actual y el objetivo de recuperación.
 - Salida de cambios de estado (`ESTADO`) y alertas (`ALERTA`) en consola y en el archivo de log.
-- Suite de **221 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST y WebSocket.
+- Suite de **248 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite e integración de la persistencia.
 - Backend local con FastAPI y uvicorn: estado del monitoreo, inicio y parada de sesión, solicitud de recalibración y difusión de estado, eventos y alertas por WebSocket.
 - Servicio de monitoreo que ejecuta el motor en un hilo de trabajo, conserva el último estado y notifica a los suscriptores sin bloquear el event loop.
 - Contratos JSON para `MetricsSnapshot`, `Assessment`, `CalibrationStatus`, eventos y alertas, con números de secuencia en el WebSocket.
 - Validación de `Host` y `Origin` locales y escucha exclusiva en `127.0.0.1`.
 - Pruebas del backend con un motor simulado, sin cámara ni MediaPipe.
+- Persistencia SQLite local (`backend/storage.py`) de sesiones, evaluaciones, eventos y alertas en `data/virtualcompanion.db`, sin imágenes ni video.
+- Ciclo de sesión persistente: `RUNNING` al iniciar, `COMPLETED` al detener y `ABORTED` ante error; las sesiones huérfanas se cierran al inicializar.
+- Muestreo de evaluaciones cada 5 s de observación efectiva y de inmediato al cambiar el estado, sin muestrear durante las pausas por pérdida de rostro.
+- Registro de eventos de visión, alertas y solicitudes de recalibración (`RECALIBRATION_REQUESTED`) con sus métricas asociadas.
+- Alerta persistida con el `id` de su fila, también difundido por WebSocket.
+- Esquema versionado con `PRAGMA user_version`, WAL, `foreign_keys = ON` y `busy_timeout`; un fallo de escritura no detiene la visión.
+- 16 pruebas unitarias de almacenamiento y 10 de integración servicio-SQLite, además de la validación del intervalo de muestreo en la configuración.
 - Registro de eventos en archivo con rotación por tamaño, nivel configurable y salida UTF-8 (`config/logging_setup.py`).
 - Flujo de integración continua verificado en GitHub Actions con Windows y Python 3.13 (`pip check`, `compileall` y `pytest`); ejecución #1 concluida con éxito el 2026-10-23.
 - Documentación de entorno consolidada en `docs/SETUP.md`.
@@ -70,15 +77,17 @@
 - La validación funcional controlada con cámara está pendiente; ya existe un smoke test técnico en Linux y un antecedente en Windows. La integración continua ejecuta pruebas sin hardware.
 - La verificación estática actual se limita a la compilación de sintaxis (`compileall`) y a la consistencia de dependencias (`pip check`); no incluye linter ni tipado.
 - No se ha adoptado todavía un linter o formatter porque el código existente no cuenta con una configuración acordada.
-- La página web, el avatar 2D, SQLite, la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
-- El backend no persiste sesiones ni eventos: el historial y la recuperación de eventos anteriores se añadirán con SQLite. Un cliente WebSocket que se conecta tarde solo recibe el estado actual.
+- La página web, el avatar 2D, la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
+- El backend ya persiste sesiones, evaluaciones, eventos y alertas en SQLite, pero todavía no expone endpoints para consultar ese historial ni lo muestra en una interfaz. Un cliente WebSocket que se conecta tarde solo recibe el estado actual; el historial persistido se integrará con el dashboard.
+- La persistencia se verificó con un motor simulado. La inspección de una base generada con cámara real y la comprobación de la recuperación de eventos entre reinicios del backend quedan pendientes de una prueba coordinada.
 - El backend detiene la sesión ante un error de cámara o del motor; la reconexión automática queda pendiente.
 - La API no tiene autenticación porque el MVP solo escucha en `127.0.0.1`; exponerla en red requerirá HTTPS y autenticación.
 
 ## Pendiente
 
 - Verificación con cámara del backend: inicio, parada, recalibración y difusión por WebSocket.
-- Persistencia SQLite de sesiones, evaluaciones y eventos.
+- Inspección de una base SQLite generada con cámara real y comprobación del cierre de sesiones entre reinicios.
+- Endpoints o consultas para exponer el historial persistido y su integración con el dashboard.
 - Página web local y avatar 2D.
 - Transmisión MJPEG de la vista en vivo, sin grabación.
 - Validación funcional controlada de M1 (parpadeos, cierres prolongados, pérdida de rostro, gafas, distancias e iluminación) en Windows y Linux.

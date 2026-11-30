@@ -117,6 +117,7 @@ class StorageSettings:
     """Configuración de persistencia local."""
 
     database_path: Path
+    assessment_interval_seconds: float
 
 
 @dataclass(frozen=True)
@@ -450,7 +451,14 @@ def load_settings(config_path: str | Path | None = None) -> AppSettings:
                 "storage",
                 "database_path",
                 project_root,
-            )
+            ),
+            assessment_interval_seconds=_number(
+                storage_section,
+                "storage",
+                "assessment_interval_seconds",
+                minimum=0.0,
+                exclusive_minimum=True,
+            ),
         ),
         web=WebSettings(
             host=web_host,

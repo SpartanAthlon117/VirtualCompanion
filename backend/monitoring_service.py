@@ -9,6 +9,12 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Callable, Protocol
 
+from backend.storage import (
+    SESSION_ABORTED,
+    SESSION_COMPLETED,
+    Storage,
+    metrics_payload,
+)
 from vision.src.models import (
     AlertEvent,
     Assessment,
@@ -28,6 +34,8 @@ STATUS_ERROR = "ERROR"
 
 SIGNAL_EVENT = "event"
 SIGNAL_ALERT = "alert"
+
+EVENT_RECALIBRATION_REQUESTED = "RECALIBRATION_REQUESTED"
 
 
 class EngineFrameLike(Protocol):
@@ -101,11 +109,18 @@ class MonitoringService:
         self,
         engine_factory: Callable[[], VisionEngineLike],
         *,
+        storage: Storage | None = None,
+        assessment_interval_seconds: float = 5.0,
         state_interval_seconds: float = 0.25,
         poll_interval_seconds: float = 0.01,
         stop_timeout_seconds: float = 5.0,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
+        if assessment_interval_seconds <= 0:
+            raise ValueError(
+                "assessment_interval_seconds debe ser mayor que cero."
+            )
+
         if state_interval_seconds < 0:
             raise ValueError("state_interval_seconds no puede ser negativo.")
 
@@ -116,6 +131,8 @@ class MonitoringService:
             raise ValueError("stop_timeout_seconds debe ser mayor que cero.")
 
         self._engine_factory = engine_factory
+        self._storage = storage
+        self._assessment_interval_seconds = assessment_interval_seconds
         self._state_interval_seconds = state_interval_seconds
         self._poll_interval_seconds = poll_interval_seconds
         self._stop_timeout_seconds = stop_timeout_seconds
@@ -128,6 +145,8 @@ class MonitoringService:
         self._recalibrate_event = threading.Event()
         self._state = MonitoringState(status=STATUS_STOPPED)
         self._sequence = 0
+        self._session_id: int | None = None
+        self._last_assessment_elapsed: float | None = None
 
     def start(self) -> bool:
         """
@@ -150,6 +169,8 @@ class MonitoringService:
                 started_at=now,
                 updated_at=now,
             )
+            self._session_id = self._create_session(now)
+            self._last_assessment_elapsed = None
             self._thread = threading.Thread(
                 target=self._run,
                 name="virtualcompanion-monitoring",
@@ -258,6 +279,8 @@ class MonitoringService:
                 if self._recalibrate_event.is_set():
                     self._recalibrate_event.clear()
                     engine.restart_calibration()
+                    self._last_assessment_elapsed = None
+                    self._record_recalibration()
                     logger.info("Recalibración solicitada.")
 
                 frame = engine.step()
@@ -299,12 +322,17 @@ class MonitoringService:
 
             with self._lock:
                 self._thread = None
+                session_id = self._session_id
+                error = self._state.error if failed else None
+                self._session_id = None
+                self._last_assessment_elapsed = None
                 self._state = replace(
                     self._state,
                     status=(STATUS_ERROR if failed else STATUS_STOPPED),
                     updated_at=self._clock(),
                 )
 
+            self._finish_session(session_id, failed, error)
             self._publish_state()
 
     def _set_running(self) -> None:
@@ -347,11 +375,169 @@ class MonitoringService:
                 updated_at=self._clock(),
             )
 
+        self._persist_assessment(update)
+
         for event in update.events:
+            self._persist_event(update, event)
             self._publish_signal(SIGNAL_EVENT, event)
 
         for alert in update.alerts:
-            self._publish_signal(SIGNAL_ALERT, alert)
+            published = self._persist_alert(update, alert)
+            self._publish_signal(SIGNAL_ALERT, published)
+
+    def _persist_assessment(self, update: PipelineUpdate) -> None:
+        """Guarda una evaluación periódica o por cambio de estado."""
+
+        if self._storage is None or self._session_id is None:
+            return
+
+        if update.snapshot.paused:
+            return
+
+        if not self._should_persist_assessment(update):
+            return
+
+        try:
+            self._storage.record_assessment(
+                self._session_id,
+                update.snapshot,
+                update.assessment,
+            )
+        except Exception:
+            logger.exception("No se pudo guardar la evaluación.")
+
+    def _should_persist_assessment(self, update: PipelineUpdate) -> bool:
+        """Decide si la evaluación actual debe guardarse."""
+
+        elapsed = float(update.snapshot.elapsed_seconds)
+
+        if update.assessment.changed:
+            self._last_assessment_elapsed = elapsed
+            return True
+
+        if self._last_assessment_elapsed is None:
+            self._last_assessment_elapsed = elapsed
+            return True
+
+        # La recalibración reinicia el tiempo de observación efectiva.
+        if elapsed < self._last_assessment_elapsed:
+            self._last_assessment_elapsed = elapsed
+            return True
+
+        if (
+            elapsed - self._last_assessment_elapsed
+            >= self._assessment_interval_seconds
+        ):
+            self._last_assessment_elapsed = elapsed
+            return True
+
+        return False
+
+    def _persist_event(
+        self,
+        update: PipelineUpdate,
+        event: VisionEvent,
+    ) -> None:
+        """Guarda un evento de visión junto con sus métricas."""
+
+        if self._storage is None or self._session_id is None:
+            return
+
+        try:
+            self._storage.record_event(
+                self._session_id,
+                event,
+                metrics=metrics_payload(
+                    update.snapshot,
+                    update.assessment,
+                ),
+            )
+        except Exception:
+            logger.exception(
+                "No se pudo guardar el evento %s.",
+                event.type,
+            )
+
+    def _persist_alert(
+        self,
+        update: PipelineUpdate,
+        alert: AlertEvent,
+    ) -> AlertEvent:
+        """Guarda una alerta y devuelve su versión con identificador."""
+
+        if self._storage is None or self._session_id is None:
+            return alert
+
+        try:
+            alert_id = self._storage.record_alert(
+                self._session_id,
+                alert,
+                update.snapshot,
+                update.assessment,
+            )
+        except Exception:
+            logger.exception(
+                "No se pudo guardar la alerta %s.",
+                alert.type,
+            )
+            return alert
+
+        return replace(alert, id=alert_id)
+
+    def _create_session(self, started_at: datetime) -> int | None:
+        """Crea la sesión persistente al iniciar el monitoreo."""
+
+        if self._storage is None:
+            return None
+
+        try:
+            return self._storage.start_session(started_at)
+        except Exception:
+            logger.exception("No se pudo crear la sesión en SQLite.")
+            return None
+
+    def _finish_session(
+        self,
+        session_id: int | None,
+        failed: bool,
+        error: str | None,
+    ) -> None:
+        """Cierra la sesión persistente al terminar el hilo."""
+
+        if self._storage is None or session_id is None:
+            return
+
+        status = SESSION_ABORTED if failed else SESSION_COMPLETED
+
+        try:
+            self._storage.finish_session(
+                session_id,
+                self._clock(),
+                status=status,
+                notes=error if failed else None,
+            )
+        except Exception:
+            logger.exception("No se pudo cerrar la sesión en SQLite.")
+
+    def _record_recalibration(self) -> None:
+        """Registra y difunde la solicitud de recalibración."""
+
+        event = VisionEvent(
+            type=EVENT_RECALIBRATION_REQUESTED,
+            occurred_at=self._clock(),
+            message="Recalibración solicitada.",
+        )
+
+        if self._storage is not None and self._session_id is not None:
+            try:
+                self._storage.record_event(
+                    self._session_id,
+                    event,
+                )
+            except Exception:
+                logger.exception("No se pudo guardar la recalibración.")
+
+        self._publish_signal(SIGNAL_EVENT, event)
 
     def _publish_state(self) -> None:
         """Envía el estado actual a los suscriptores."""

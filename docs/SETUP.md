@@ -99,7 +99,7 @@ python vision/src/face_tracker.py
 
 `face_tracker.py` inicia la cámara, la calibración del EAR, la clasificación ocular, la detección de parpadeos y cierres prolongados, el cálculo de PERCLOS, la evaluación experimental de fatiga, el gestor de alertas y el overlay de métricas y estado. Para salir, pulsa `q`, `ESC` o cierra la ventana. `camera.py` solo utiliza `q`. La consola muestra líneas `EVENTO`, `ESTADO`, `ALERTA` y como máximo una línea `DEBUG` por segundo.
 
-En Linux se verificaron cámara, modelo, MediaPipe, EAR y calibración mediante un smoke test sin ventana. La ejecución de `face_tracker.py` con interfaz gráfica no se validó en esa sesión. La web local y SQLite todavía no forman parte del código.
+En Linux se verificaron cámara, modelo, MediaPipe, EAR y calibración mediante un smoke test sin ventana. La ejecución de `face_tracker.py` con interfaz gráfica no se validó en esa sesión. La web local todavía no forma parte del código; la persistencia SQLite está disponible desde el backend.
 
 ### Registro de eventos
 
@@ -107,7 +107,7 @@ La ejecución crea `logs/virtualcompanion.log`, ruta definida en la sección `[l
 
 ## 7. Backend local
 
-El backend expone la misma sesión de visión mediante una API local. Todavía no incluye interfaz visual ni persistencia.
+El backend expone la misma sesión de visión mediante una API local. Todavía no incluye interfaz visual ni transmisión de video, pero persiste el historial en SQLite.
 
 En Windows:
 
@@ -132,7 +132,28 @@ Rutas principales:
 - `POST /api/monitoring/recalibrate`: solicita una recalibración.
 - `WS /ws/monitoring`: difunde estado, eventos y alertas.
 
-El backend no abre la cámara hasta recibir una petición de inicio. Solo acepta encabezados `Host` y `Origin` locales. No guarda imágenes, video ni datos personales.
+El backend no abre la cámara hasta recibir una petición de inicio. Solo acepta encabezados `Host` y `Origin` locales. No guarda imágenes, video ni datos personales; solo métricas, eventos y alertas.
+
+### Persistencia SQLite
+
+Al arrancar, el backend inicializa `data/virtualcompanion.db` (configurable en `[storage]`) y marca como `ABORTED` cualquier sesión que haya quedado en `RUNNING` por un cierre abrupto. Cada inicio de monitoreo crea una sesión; al detenerlo se cierra como `COMPLETED` y, si el motor falla, como `ABORTED` con una nota del error.
+
+La base contiene tres tablas:
+
+- `sessions`: identificador, inicio, fin, estado y notas.
+- `assessments`: estado estimado, nivel de alerta, EAR, PERCLOS, frecuencia de parpadeo y motivos.
+- `events`: eventos de visión, alertas y solicitudes de recalibración, con nivel, mensaje y métricas asociadas.
+
+Las evaluaciones se guardan cada `assessment_interval_seconds` (5 s por defecto) de observación efectiva y siempre que cambia el estado. Las pausas por pérdida de rostro no generan evaluaciones. La solicitud de recalibración se registra como evento `RECALIBRATION_REQUESTED` y después llega `CALIBRATION_COMPLETED` desde el motor.
+
+Para inspeccionar el historial sin abrir un cliente gráfico:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import sqlite3; c = sqlite3.connect('data/virtualcompanion.db'); [print(row) for row in c.execute('SELECT id, started_at, ended_at, status FROM sessions ORDER BY id DESC LIMIT 5')]"
+.\.venv\Scripts\python.exe -c "import sqlite3; c = sqlite3.connect('data/virtualcompanion.db'); [print(row) for row in c.execute('SELECT id, type, level, occurred_at FROM events ORDER BY id DESC LIMIT 10')]"
+```
+
+La base usa WAL, `foreign_keys = ON`, un `busy_timeout` de 5 s y una versión de esquema en `PRAGMA user_version`. El archivo `.db`, sus archivos `-wal`/`-shm` y los logs están excluidos de Git. Un fallo de escritura se registra y no detiene la visión; un fallo al inicializar la base impide arrancar el backend.
 
 ### Comprobación con cámara
 
@@ -164,7 +185,7 @@ Invoke-RestMethod "http://127.0.0.1:8000/api/health"
 
 La recalibración reinicia la calibración, las métricas y la máquina de estados. Tras `stop`, el `snapshot` conserva los últimos valores; lo relevante es que `status` sea `STOPPED`. Un nuevo `start` debe abrir la cámara y empezar una sesión desde cero: si el dispositivo no se hubiera liberado, el estado pasaría a `ERROR` con un mensaje de cámara.
 
-Los resultados observados en la validación del 2026-11-30 están en `docs/validation/backend-camera.md`.
+Los resultados observados en la validación del 2026-11-30 están en `docs/validation/backend-camera.md`. La persistencia SQLite se comprobó con un motor simulado: sesión `COMPLETED`, una evaluación y los eventos `BLINK` y `FATIGUE_WARNING` con su `id`. La inspección de una base generada con cámara real queda pendiente de una prueba coordinada.
 
 ## 8. Ejecutar las pruebas
 
@@ -211,6 +232,10 @@ La ruta de comprobación del backend es `GET /api/health`. No existe `/health`; 
 ### `RUNNING` sin `snapshot`
 
 Es el arranque en frío: el servicio ya está en ejecución, pero la cámara y el modelo aún no han entregado el primer fotograma. Espera unos segundos. Si el estado sigue así después de ~30 s, revisa la cámara, el modelo y el registro del backend; un fallo real termina en `ERROR` con un mensaje en el campo `error`.
+
+### La base SQLite no se crea o aparece bloqueada
+
+Comprueba que el proceso tenga permisos de escritura sobre `data/` y que la ruta configurada en `[storage]` sea válida. Si un fallo de inicialización impide arrancar el backend, revisa el log: la base no se crea de forma silenciosa. Para copiar el historial con el backend en ejecución, usa la API de respaldo de SQLite en lugar de copiar el archivo `.db` a mano, porque los cambios recientes pueden estar en el archivo `-wal`.
 
 ## 11. Documentos relacionados
 

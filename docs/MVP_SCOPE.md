@@ -3,7 +3,7 @@
 ## Estado del documento
 
 - Fecha: 2026-11-14
-- Estado: alcance acordado para el MVP. La máquina de estados y el gestor de alertas están implementados en el CLI; el backend local con FastAPI y WebSocket ya existe. La web, la persistencia y el avatar siguen pendientes.
+- Estado: alcance acordado para el MVP. La máquina de estados y el gestor de alertas están implementados en el CLI; el backend local con FastAPI y WebSocket y la persistencia SQLite ya existen. La web y el avatar siguen pendientes.
 - Este documento describe lo que se va a construir. No afirma que todas las
   funcionalidades del MVP ya estén implementadas.
 
@@ -92,9 +92,9 @@ Responsabilidades:
 | `PerclosCalculator` | Proporción de tiempo con ojos cerrados en una ventana; implementado |
 | `FatigueStateMachine` | Transiciones de estado con histéresis y razones; implementado |
 | `AlertManager` | Niveles, deduplicación y cooldown de alertas; implementado |
-| `MonitoringService` | Une visión, métricas, estado, alertas y difusión; implementado sin persistencia |
+| `MonitoringService` | Une visión, métricas, estado, alertas, difusión y persistencia; implementado |
 | `FastAPI` | REST y WebSocket implementados; transmisión MJPEG pendiente |
-| `SQLite` | Sesiones, evaluaciones y eventos; pendiente |
+| `SQLite` | Sesiones, evaluaciones, eventos y alertas; implementado en `backend/storage.py` |
 | `web/` | Dashboard, historial y avatar 2D; pendiente |
 
 Directrices:
@@ -110,7 +110,7 @@ Directrices:
 
 Los contratos son documentación de diseño. Su implementación en código se
 distribuye entre el motor de visión, la capa de contratos JSON del backend
-(`backend/contracts.py`) y la futura capa de persistencia.
+(`backend/contracts.py`) y la capa de persistencia (`backend/storage.py`).
 
 ### `MetricsSnapshot`
 
@@ -152,9 +152,11 @@ distribuye entre el motor de visión, la capa de contratos JSON del backend
 - `level`: `WARNING` o `CRITICAL`.
 - `message`: texto para el usuario.
 - `occurred_at`: fecha y hora UTC.
+- `id`: identificador de la fila en `events`, asignado al persistir; también
+  se difunde por WebSocket. La API REST todavía no expone `session_id`.
 
-Los campos de persistencia (`id`, `session_id`, métricas asociadas) se añadirán
-cuando se integre SQLite.
+Los eventos y las evaluaciones se asocian a una sesión en SQLite. La API REST
+aún no expone endpoints de historial; esa integración corresponde al dashboard.
 
 ### `SessionSummary`
 
@@ -164,7 +166,7 @@ cuando se integre SQLite.
 - `max_state`.
 - `event_count`.
 
-## Esquema SQLite propuesto
+## Esquema SQLite implementado
 
 ```sql
 CREATE TABLE sessions (
@@ -207,6 +209,9 @@ CREATE INDEX idx_events_session_time
 No se crea tabla de usuarios en el MVP. La fase de autenticación añadirá
 `users` y `sessions.user_id` mediante una migración pequeña.
 
+La implementación añade restricciones `CHECK` para los estados y niveles,
+índices `IF NOT EXISTS` y la versión de esquema en `PRAGMA user_version`.
+
 ## Configuración inicial
 
 Los umbrales de estado y alertas ya están definidos en `config/default.toml` como valores experimentales y configurables. Su justificación definitiva requiere validación adicional. El cargador de configuración está implementado.
@@ -221,7 +226,7 @@ Los umbrales de estado y alertas ya están definidos en `config/default.toml` co
 | `perclos` | `window_seconds`, `minimum_observation_seconds` |
 | `state_machine` | `warning_perclos`, `fatigue_perclos`, `warning_sustain_seconds`, `fatigue_sustain_seconds`, `warning_closure_seconds`, `fatigue_closure_seconds`, `warning_exit_perclos`, `recovery_sustain_seconds` |
 | `alerts` | `warning_cooldown_seconds`, `critical_cooldown_seconds`, `sound_enabled` |
-| `storage` | `database_path` |
+| `storage` | `database_path`, `assessment_interval_seconds` |
 | `web` | `host`, `port`, `preview_enabled` |
 
 Las claves `warning_to_fatigue_seconds`, `fatigue_exit_perclos`, `no_blink_*` y
@@ -239,7 +244,7 @@ información.
 4. Implementar la máquina de estados. **Completado.**
 5. Implementar el gestor de alertas. **Completado.**
 6. Crear FastAPI con REST, WebSocket y MJPEG. **REST y WebSocket completados; MJPEG pendiente.**
-7. Crear el repositorio SQLite.
+7. Crear el repositorio SQLite. **Completado: sesiones, evaluaciones, eventos y alertas, con pruebas e integración en el servicio.**
 8. Crear el dashboard web.
 9. Crear el avatar 2D.
 10. Integrar el flujo de extremo a extremo.

@@ -59,6 +59,7 @@ def test_resolves_paths_from_project_root():
     assert settings.storage.database_path == (
         PROJECT_ROOT / "data" / "virtualcompanion.db"
     ).resolve()
+    assert settings.storage.assessment_interval_seconds == 5.0
     assert settings.logging.file == (
         PROJECT_ROOT / "logs" / "virtualcompanion.log"
     ).resolve()
@@ -126,6 +127,19 @@ def test_rejects_invalid_eye_threshold(tmp_path):
     )
 
     with pytest.raises(ValueError, match="eye_state.threshold_factor"):
+        load_settings(config_path)
+
+
+def test_rejects_invalid_assessment_interval(tmp_path):
+    config_path = write_modified_config(
+        tmp_path,
+        [("assessment_interval_seconds = 5.0", "assessment_interval_seconds = 0.0")],
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="storage.assessment_interval_seconds",
+    ):
         load_settings(config_path)
 
 

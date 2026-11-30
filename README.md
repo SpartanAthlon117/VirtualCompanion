@@ -4,7 +4,7 @@ Prototipo académico de acompañante virtual para el monitoreo de indicadores vi
 
 ## Estado
 
-En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket ya está implementado; la página web, la persistencia y el avatar 2D están en planificación.
+En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket y la persistencia SQLite de sesiones, evaluaciones y eventos ya están implementados; la página web y el avatar 2D están en planificación.
 
 ## Objetivo
 
@@ -18,11 +18,11 @@ Implementadas actualmente:
 * OpenCV
 * MediaPipe
 * FastAPI y uvicorn, para la API local
+* SQLite, mediante el módulo estándar `sqlite3`, para la persistencia local
 * Git
 
 Planificadas para el MVP, aún no implementadas:
 
-* SQLite
 * HTML, CSS y JavaScript
 
 Contempladas para etapas posteriores:
@@ -59,8 +59,9 @@ Actualmente se encuentran implementadas las siguientes capacidades:
 * Salida de cambios de estado y alertas en consola y en el archivo de log.
 * Registro de eventos en archivo con rotación por tamaño (`config/logging_setup.py`).
 * Backend local con FastAPI y WebSocket para iniciar o detener el monitoreo, recalibrar y difundir estado, eventos y alertas.
+* Persistencia local en SQLite de sesiones, evaluaciones periódicas, eventos y alertas, sin almacenar imágenes, video ni datos personales.
 
-El motor de visión se ejecuta en un hilo de trabajo y la API no bloquea el event loop. El backend no incluye todavía interfaz visual ni persistencia.
+El motor de visión se ejecuta en un hilo de trabajo y la API no bloquea el event loop. El backend todavía no incluye interfaz visual ni transmisión de video.
 
 La clasificación del estado ocular utiliza el EAR promedio y un EAR de referencia obtenido durante la calibración.
 
@@ -148,7 +149,7 @@ La función `configure_logging()` es idempotente: al invocarla de nuevo cierra l
 
 ### Backend local
 
-`backend/` expone una API local para controlar el monitoreo y recibir su estado en tiempo real. Todavía no incluye interfaz visual, persistencia ni transmisión de video.
+`backend/` expone una API local para controlar el monitoreo y recibir su estado en tiempo real. Todavía no incluye interfaz visual ni transmisión de video.
 
 | Ruta | Método | Función |
 |---|---|---|
@@ -159,9 +160,21 @@ La función `configure_logging()` es idempotente: al invocarla de nuevo cierra l
 | `/api/monitoring/recalibrate` | `POST` | Solicita una recalibración. |
 | `/ws/monitoring` | `WebSocket` | Difunde estado, eventos y alertas. |
 
-El WebSocket envía primero un mensaje `state` con el estado completo y después mensajes `state`, `event` o `alert`. Cada mensaje incluye un número de secuencia. Un cliente que se conecta tarde recibe el estado actual, pero no los eventos anteriores; el historial se añadirá con SQLite.
+El WebSocket envía primero un mensaje `state` con el estado completo y después mensajes `state`, `event` o `alert`. Cada mensaje incluye un número de secuencia. Un cliente que se conecta tarde recibe el estado actual, pero no los eventos anteriores; para eso está el historial persistido en SQLite.
 
 La API solo acepta encabezados `Host` y `Origin` locales y escucha en `127.0.0.1`. No guarda imágenes, video ni datos personales. La cámara se abre únicamente al iniciar el monitoreo; las pruebas automatizadas usan un motor simulado y no requieren hardware.
+
+### Persistencia local
+
+El backend guarda el historial en `data/virtualcompanion.db`, ruta configurable en la sección `[storage]` de `config/default.toml`. Al iniciar el monitoreo se crea una fila en `sessions` en estado `RUNNING`; al detenerlo pasa a `COMPLETED` y, si el motor falla, a `ABORTED`. Las sesiones que quedaron abiertas por un cierre abrupto se marcan `ABORTED` al inicializar la base.
+
+Las evaluaciones se muestrean cada `assessment_interval_seconds` (5 s por defecto) de observación efectiva y de inmediato cuando cambia el estado. Durante las pausas por pérdida de rostro no se muestrean. Los eventos de visión, las alertas y las solicitudes de recalibración se registran en `events`; las alertas conservan además el `id` de su fila, que también se difunde por WebSocket.
+
+Un fallo de escritura se registra en el log y no detiene la visión. En cambio, un fallo al inicializar la base impide arrancar el backend. La base, sus archivos WAL y los logs están excluidos de Git. Para inspeccionarla puedes usar `sqlite3` o cualquier cliente compatible:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import sqlite3; c = sqlite3.connect('data/virtualcompanion.db'); print(c.execute('SELECT id, started_at, ended_at, status FROM sessions ORDER BY id DESC LIMIT 5').fetchall())"
+```
 
 ## Instalación y ejecución
 
@@ -205,7 +218,7 @@ Desde la raíz del repositorio:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-La suite incluye 221 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST y WebSocket. Las pruebas del backend utilizan un motor simulado y no abren la cámara.
+La suite incluye 248 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite e integración de la persistencia. Las pruebas del backend utilizan un motor simulado y bases temporales, y no abren la cámara.
 
 El 2026-11-02 se ejecutó un smoke test técnico en Linux: 164 frames, 100 % con rostro, calibración completada con EAR de referencia `0.417989` y un parpadeo incidental. Los resultados y las limitaciones están en [`docs/validation/M1.md`](docs/validation/M1.md).
 
@@ -241,10 +254,11 @@ La verificación actual es funcional y sintáctica. No se ha adoptado todavía u
   * `vision/tests/` — pruebas automatizadas.
 * `backend/` — API local FastAPI y servicio de monitoreo.
   * `backend/app.py` — rutas REST y WebSocket.
-  * `backend/monitoring_service.py` — ejecución del motor en un hilo y difusión de estado.
+  * `backend/monitoring_service.py` — ejecución del motor en un hilo, difusión de estado y persistencia.
+  * `backend/storage.py` — repositorio SQLite de sesiones, evaluaciones, eventos y alertas.
   * `backend/contracts.py` — contratos JSON de la API.
   * `backend/tests/` — pruebas con un motor simulado, sin cámara.
-* `data/` — estructura para datos experimentales; actualmente solo contiene archivos `.gitkeep`.
+* `data/` — base SQLite local (`virtualcompanion.db`, excluida de Git) y estructura para datos experimentales.
 * `docs/` — documentación técnica, alcance, estado y guía de entorno.
   * `docs/validation/` — resultados de validación con evidencia real.
 * `.github/workflows/` — integración continua.
@@ -258,7 +272,7 @@ El alcance detallado está en [`docs/MVP_SCOPE.md`](docs/MVP_SCOPE.md). La secue
 
 1. Verificar con cámara la recuperación sostenida a `NORMAL` y el panel de estado.
 2. Cerrar la validación funcional controlada de M1 en Windows y Linux.
-3. Persistencia SQLite y página web local sobre el backend existente.
+3. Página web local con historial persistido sobre el backend existente.
 4. Avatar 2D pseudo-holográfico e integración del MVP.
 5. Alertas sonoras y presentación web de las alertas.
 6. Fase posterior: login de administrador único, avatar 3D/Unity, voz y validación con participantes.

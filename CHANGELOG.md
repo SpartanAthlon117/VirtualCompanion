@@ -10,6 +10,10 @@
 * `backend/app.py`: rutas REST, WebSocket, validación de `Host` y `Origin` locales y apagado ordenado del servicio.
 * `backend/__main__.py`: arranque del backend con uvicorn y la configuración del proyecto.
 * `backend/tests/`: 26 pruebas del servicio, la API y el WebSocket con un motor simulado, sin cámara.
+* `backend/storage.py`: repositorio SQLite local con esquema versionado (`PRAGMA user_version`), WAL, `foreign_keys = ON` y `busy_timeout`; sesiones, evaluaciones, eventos y alertas, lecturas por sesión y cierre de sesiones huérfanas.
+* `backend/tests/test_storage.py`: 16 pruebas del esquema, las sesiones, las evaluaciones, los eventos, las alertas, las lecturas y el rechazo de versiones futuras.
+* `backend/tests/test_persistence.py`: 10 pruebas de integración entre `MonitoringService` y SQLite, incluido el muestreo por tiempo efectivo, las pausas, la recalibración, el cierre `COMPLETED`/`ABORTED` y la tolerancia a fallos de escritura.
+* `config/default.toml`: `storage.assessment_interval_seconds = 5.0` para el muestreo de evaluaciones.
 * `docs/validation/backend-camera.md`: validación manual del backend con cámara del 2026-11-30 (inicio, calibración, eventos, alertas por cierre, recalibración, parada y reinicio).
 * `vision/src/state_machine.py`: `FatigueStateMachine` con estados `NORMAL`, `WARNING` y `FATIGUE`, histéresis, sostenimiento temporal, motivos explicables y recuperación sostenida.
 * `vision/src/alert_manager.py`: `AlertManager` con deduplicación, cooldowns independientes por nivel y pausa sin alertas.
@@ -49,6 +53,13 @@
 
 ### Changed
 
+- `backend/monitoring_service.py`: crea y cierra la sesión persistente, muestrea evaluaciones cada 5 s de observación efectiva y al cambiar de estado, guarda eventos, alertas y solicitudes de recalibración, y devuelve el `id` de la alerta persistida.
+- `backend/__main__.py`: inicializa `Storage` antes de arrancar el servicio y le pasa la ruta y el intervalo configurados. Un fallo de inicialización impide arrancar el backend.
+- `config/settings.py`: `StorageSettings.assessment_interval_seconds`, validado como mayor que cero.
+- `vision/tests/test_config.py`: validación del intervalo de muestreo.
+- `backend/tests/support.py`: `FakeEngine` admite `repeat_last` para simular una sesión continua.
+- Suite de pruebas ampliada de 221 a 248 casos.
+- `README.md`, `docs/SETUP.md`, `docs/PROJECT_STATUS.md`, `docs/MVP_SCOPE.md` y `PROJECT_CONTEXT.md`: persistencia SQLite, ruta de la base, inspección del historial y pendientes actualizados.
 - `vision/requirements.txt`: añadidos `fastapi==0.163.0` y `uvicorn[standard]==0.54.0`.
 - `vision/requirements-dev.txt`: añadido `httpx2==2.16.0` para las pruebas del cliente FastAPI.
 - `.github/workflows/ci.yml`: `compileall` incluye `backend/`.

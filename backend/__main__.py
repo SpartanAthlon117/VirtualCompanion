@@ -6,6 +6,7 @@ import uvicorn
 
 from backend.app import create_app
 from backend.monitoring_service import MonitoringService
+from backend.storage import Storage
 from config.logging_setup import configure_logging
 from config.settings import load_settings
 from vision.src.engine import VisionEngine
@@ -16,8 +17,16 @@ def main() -> None:
 
     settings = load_settings()
     logger = configure_logging(settings.logging)
+
+    storage = Storage(settings.storage.database_path)
+    storage.initialize()
+
     service = MonitoringService(
         engine_factory=lambda: VisionEngine(settings),
+        storage=storage,
+        assessment_interval_seconds=(
+            settings.storage.assessment_interval_seconds
+        ),
     )
     app = create_app(service)
     url = f"http://{settings.web.host}:{settings.web.port}"

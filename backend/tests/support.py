@@ -131,9 +131,16 @@ class FakeFrame:
 class FakeEngine:
     """Motor controlado que no utiliza cámara ni MediaPipe."""
 
-    def __init__(self, updates: list[PipelineUpdate] | None = None) -> None:
+    def __init__(
+        self,
+        updates: list[PipelineUpdate] | None = None,
+        *,
+        repeat_last: bool = False,
+    ) -> None:
         self._updates = list(updates or [])
         self._default = make_update()
+        self._repeat_last = repeat_last
+        self._last_update: PipelineUpdate | None = None
         self._lock = threading.Lock()
         self.started = threading.Event()
         self.start_calls = 0
@@ -149,7 +156,15 @@ class FakeEngine:
     def step(self) -> FakeFrame:
         with self._lock:
             self.step_calls += 1
-            update = self._updates.pop(0) if self._updates else self._default
+
+            if self._updates:
+                update = self._updates.pop(0)
+            elif self._repeat_last and self._last_update is not None:
+                update = self._last_update
+            else:
+                update = self._default
+
+            self._last_update = update
 
         return FakeFrame(update)
 

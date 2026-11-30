@@ -64,6 +64,9 @@ sound_enabled = true
 
 [storage]
 database_path = "data/virtualcompanion.db"
+# Intervalo de muestreo de evaluaciones durante una sesión. Los cambios
+# de estado se guardan siempre, sin esperar a este intervalo.
+assessment_interval_seconds = 5.0
 
 [web]
 # El MVP solo se expone en localhost.
