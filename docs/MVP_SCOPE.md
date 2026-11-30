@@ -2,8 +2,8 @@
 
 ## Estado del documento
 
-- Fecha: 2026-11-13
-- Estado: alcance acordado para el MVP. La máquina de estados y el gestor de alertas ya están implementados en el CLI; la web, el backend, la persistencia y el avatar siguen pendientes.
+- Fecha: 2026-11-14
+- Estado: alcance acordado para el MVP. La máquina de estados y el gestor de alertas están implementados en el CLI; el backend local con FastAPI y WebSocket ya existe. La web, la persistencia y el avatar siguen pendientes.
 - Este documento describe lo que se va a construir. No afirma que todas las
   funcionalidades del MVP ya estén implementadas.
 
@@ -88,12 +88,12 @@ Responsabilidades:
 
 | Componente | Responsabilidad |
 |---|---|
-| `VisionEngine` / `MonitoringSession` | Captura, landmarks, EAR y coordinación del flujo; `VisionEngine` implementado, `MonitoringSession` pendiente |
+| `VisionEngine` / `MonitoringService` | Captura, landmarks, EAR y coordinación del flujo; ambos implementados |
 | `PerclosCalculator` | Proporción de tiempo con ojos cerrados en una ventana; implementado |
 | `FatigueStateMachine` | Transiciones de estado con histéresis y razones; implementado |
 | `AlertManager` | Niveles, deduplicación y cooldown de alertas; implementado |
-| `MonitoringService` | Une visión, métricas, estado, alertas y persistencia; pendiente |
-| `FastAPI` | REST, WebSocket y transmisión MJPEG; pendiente |
+| `MonitoringService` | Une visión, métricas, estado, alertas y difusión; implementado sin persistencia |
+| `FastAPI` | REST y WebSocket implementados; transmisión MJPEG pendiente |
 | `SQLite` | Sesiones, evaluaciones y eventos; pendiente |
 | `web/` | Dashboard, historial y avatar 2D; pendiente |
 
@@ -109,7 +109,8 @@ Directrices:
 ## Contratos de datos
 
 Los contratos son documentación de diseño. Su implementación en código se
-distribuye entre el motor de visión y la futura capa de persistencia.
+distribuye entre el motor de visión, la capa de contratos JSON del backend
+(`backend/contracts.py`) y la futura capa de persistencia.
 
 ### `MetricsSnapshot`
 
@@ -237,7 +238,7 @@ información.
 3. Añadir configuración externa y logging. **Completado.**
 4. Implementar la máquina de estados. **Completado.**
 5. Implementar el gestor de alertas. **Completado.**
-6. Crear FastAPI con REST, WebSocket y MJPEG.
+6. Crear FastAPI con REST, WebSocket y MJPEG. **REST y WebSocket completados; MJPEG pendiente.**
 7. Crear el repositorio SQLite.
 8. Crear el dashboard web.
 9. Crear el avatar 2D.

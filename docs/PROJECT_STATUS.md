@@ -2,11 +2,11 @@
 
 ## Fecha
 
-2026-11-13
+2026-11-14
 
 ## Hito actual
 
-**M1 — Visión por computadora básica, con evaluación experimental de fatiga y alertas en el CLI.**
+**M1 — Visión por computadora básica, con evaluación experimental de fatiga y alertas en el CLI. Backend local inicial con FastAPI y WebSocket.**
 
 ## Implementado
 
@@ -32,7 +32,12 @@
 - Integración de la evaluación y las alertas en `MetricsPipeline`, con `Assessment` y `AlertEvent` en cada actualización.
 - Panel de estado, nivel y motivo en el overlay, con indicador `(PAUSA)` y explicación del PERCLOS actual y el objetivo de recuperación.
 - Salida de cambios de estado (`ESTADO`) y alertas (`ALERTA`) en consola y en el archivo de log.
-- Suite de **195 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay y clasificación ocular.
+- Suite de **221 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST y WebSocket.
+- Backend local con FastAPI y uvicorn: estado del monitoreo, inicio y parada de sesión, solicitud de recalibración y difusión de estado, eventos y alertas por WebSocket.
+- Servicio de monitoreo que ejecuta el motor en un hilo de trabajo, conserva el último estado y notifica a los suscriptores sin bloquear el event loop.
+- Contratos JSON para `MetricsSnapshot`, `Assessment`, `CalibrationStatus`, eventos y alertas, con números de secuencia en el WebSocket.
+- Validación de `Host` y `Origin` locales y escucha exclusiva en `127.0.0.1`.
+- Pruebas del backend con un motor simulado, sin cámara ni MediaPipe.
 - Registro de eventos en archivo con rotación por tamaño, nivel configurable y salida UTF-8 (`config/logging_setup.py`).
 - Flujo de integración continua verificado en GitHub Actions con Windows y Python 3.13 (`pip check`, `compileall` y `pytest`); ejecución #1 concluida con éxito el 2026-10-23.
 - Documentación de entorno consolidada en `docs/SETUP.md`.
@@ -65,15 +70,21 @@
 - La validación funcional controlada con cámara está pendiente; ya existe un smoke test técnico en Linux y un antecedente en Windows. La integración continua ejecuta pruebas sin hardware.
 - La verificación estática actual se limita a la compilación de sintaxis (`compileall`) y a la consistencia de dependencias (`pip check`); no incluye linter ni tipado.
 - No se ha adoptado todavía un linter o formatter porque el código existente no cuenta con una configuración acordada.
-- FastAPI, PostgreSQL, WebSocket, el avatar, la voz y Unity aún no están implementados.
+- La página web, el avatar 2D, SQLite, la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
+- El backend no persiste sesiones ni eventos: el historial y la recuperación de eventos anteriores se añadirán con SQLite. Un cliente WebSocket que se conecta tarde solo recibe el estado actual.
+- El backend detiene la sesión ante un error de cámara o del motor; la reconexión automática queda pendiente.
+- La API no tiene autenticación porque el MVP solo escucha en `127.0.0.1`; exponerla en red requerirá HTTPS y autenticación.
 
 ## Pendiente
 
+- Verificación con cámara del backend: inicio, parada, recalibración y difusión por WebSocket.
+- Persistencia SQLite de sesiones, evaluaciones y eventos.
+- Página web local y avatar 2D.
+- Transmisión MJPEG de la vista en vivo, sin grabación.
 - Validación funcional controlada de M1 (parpadeos, cierres prolongados, pérdida de rostro, gafas, distancias e iluminación) en Windows y Linux.
 - Verificación con cámara de la recuperación sostenida a `NORMAL`, del panel de estado y de la salida de alertas.
 - Estabilización y validación de las métricas de frecuencia y duración.
 - Integración con el acompañante virtual y la interfaz 3D.
-- Integración con backend, persistencia y servicios externos cuando corresponda.
 - Evaluación experimental con datos y metodología definidos.
 
 ## Documentos relacionados

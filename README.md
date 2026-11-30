@@ -4,7 +4,7 @@ Prototipo académico de acompañante virtual para el monitoreo de indicadores vi
 
 ## Estado
 
-En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El MVP con página web y avatar 2D está en planificación.
+En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket ya está implementado; la página web, la persistencia y el avatar 2D están en planificación.
 
 ## Objetivo
 
@@ -17,11 +17,11 @@ Implementadas actualmente:
 * Python
 * OpenCV
 * MediaPipe
+* FastAPI y uvicorn, para la API local
 * Git
 
 Planificadas para el MVP, aún no implementadas:
 
-* FastAPI
 * SQLite
 * HTML, CSS y JavaScript
 
@@ -58,6 +58,9 @@ Actualmente se encuentran implementadas las siguientes capacidades:
 * Panel de estado, nivel y motivo en el overlay, con indicador de pausa.
 * Salida de cambios de estado y alertas en consola y en el archivo de log.
 * Registro de eventos en archivo con rotación por tamaño (`config/logging_setup.py`).
+* Backend local con FastAPI y WebSocket para iniciar o detener el monitoreo, recalibrar y difundir estado, eventos y alertas.
+
+El motor de visión se ejecuta en un hilo de trabajo y la API no bloquea el event loop. El backend no incluye todavía interfaz visual ni persistencia.
 
 La clasificación del estado ocular utiliza el EAR promedio y un EAR de referencia obtenido durante la calibración.
 
@@ -143,6 +146,23 @@ El CLI registra el inicio y el fin de la sesión, los eventos de calibración, p
 
 La función `configure_logging()` es idempotente: al invocarla de nuevo cierra los manejadores anteriores, de modo que el futuro servicio web pueda reutilizarla sin duplicar líneas.
 
+### Backend local
+
+`backend/` expone una API local para controlar el monitoreo y recibir su estado en tiempo real. Todavía no incluye interfaz visual, persistencia ni transmisión de video.
+
+| Ruta | Método | Función |
+|---|---|---|
+| `/api/health` | `GET` | Comprueba que el servicio responde. |
+| `/api/monitoring` | `GET` | Devuelve el último estado conocido. |
+| `/api/monitoring/start` | `POST` | Inicia la sesión y abre la cámara. |
+| `/api/monitoring/stop` | `POST` | Detiene la sesión y libera la cámara. |
+| `/api/monitoring/recalibrate` | `POST` | Solicita una recalibración. |
+| `/ws/monitoring` | `WebSocket` | Difunde estado, eventos y alertas. |
+
+El WebSocket envía primero un mensaje `state` con el estado completo y después mensajes `state`, `event` o `alert`. Cada mensaje incluye un número de secuencia. Un cliente que se conecta tarde recibe el estado actual, pero no los eventos anteriores; el historial se añadirá con SQLite.
+
+La API solo acepta encabezados `Host` y `Origin` locales y escucha en `127.0.0.1`. No guarda imágenes, video ni datos personales. La cámara se abre únicamente al iniciar el monitoreo; las pruebas automatizadas usan un motor simulado y no requieren hardware.
+
 ## Instalación y ejecución
 
 Windows es el entorno de referencia y de integración continua. Linux se verificó parcialmente el 2026-11-02 con un smoke test técnico (cámara, modelo, landmarks, EAR y calibración); la ejecución completa con ventana y la futura web aún no se han validado en Linux. La guía detallada está en [`docs/SETUP.md`](docs/SETUP.md).
@@ -167,6 +187,14 @@ Ejecuta el seguimiento facial:
 
 La consola muestra una línea `EVENTO` por cada evento detectado, una línea `ESTADO` cuando cambia la evaluación, una línea `ALERTA` por cada alerta emitida y como máximo una línea `DEBUG` por segundo con el resumen de métricas.
 
+Ejecuta el backend local:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend
+```
+
+El servicio queda disponible en `http://127.0.0.1:8000`. La documentación interactiva de FastAPI está en `/docs`. El backend no abre la cámara hasta recibir `POST /api/monitoring/start`.
+
 Las versiones exactas de las dependencias están fijadas en `vision/requirements.txt` y `vision/requirements-dev.txt`.
 
 ## Pruebas
@@ -177,7 +205,7 @@ Desde la raíz del repositorio:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-La suite incluye 195 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, y clasificación ocular.
+La suite incluye 221 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST y WebSocket. Las pruebas del backend utilizan un motor simulado y no abren la cámara.
 
 El 2026-11-02 se ejecutó un smoke test técnico en Linux: 164 frames, 100 % con rostro, calibración completada con EAR de referencia `0.417989` y un parpadeo incidental. Los resultados y las limitaciones están en [`docs/validation/M1.md`](docs/validation/M1.md).
 
@@ -211,11 +239,16 @@ La verificación actual es funcional y sintáctica. No se ha adoptado todavía u
 * `vision/` — módulo de visión por computadora.
   * `vision/src/` — captura, métricas, calibración, clasificación, parpadeos, cierres prolongados, PERCLOS, máquina de estados, alertas y overlay.
   * `vision/tests/` — pruebas automatizadas.
+* `backend/` — API local FastAPI y servicio de monitoreo.
+  * `backend/app.py` — rutas REST y WebSocket.
+  * `backend/monitoring_service.py` — ejecución del motor en un hilo y difusión de estado.
+  * `backend/contracts.py` — contratos JSON de la API.
+  * `backend/tests/` — pruebas con un motor simulado, sin cámara.
 * `data/` — estructura para datos experimentales; actualmente solo contiene archivos `.gitkeep`.
 * `docs/` — documentación técnica, alcance, estado y guía de entorno.
   * `docs/validation/` — resultados de validación con evidencia real.
 * `.github/workflows/` — integración continua.
-* `backend/` y `web/` — planificados para el MVP; todavía no existen.
+* `web/` — planificado para el MVP; todavía no existe.
 * `config/` — configuración externa y logging de la aplicación.
 * `AGENTS.md`, `PROJECT_CONTEXT.md`, `MEMORY.md` y `CHANGELOG.md` — reglas, contexto, memoria y registro de cambios.
 
@@ -225,7 +258,7 @@ El alcance detallado está en [`docs/MVP_SCOPE.md`](docs/MVP_SCOPE.md). La secue
 
 1. Verificar con cámara la recuperación sostenida a `NORMAL` y el panel de estado.
 2. Cerrar la validación funcional controlada de M1 en Windows y Linux.
-3. Backend local con FastAPI, SQLite y página web.
+3. Persistencia SQLite y página web local sobre el backend existente.
 4. Avatar 2D pseudo-holográfico e integración del MVP.
 5. Alertas sonoras y presentación web de las alertas.
 6. Fase posterior: login de administrador único, avatar 3D/Unity, voz y validación con participantes.

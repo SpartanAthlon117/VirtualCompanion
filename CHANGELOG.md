@@ -4,6 +4,13 @@
 
 ### Added
 
+* `backend/`: backend local con FastAPI y WebSocket para iniciar o detener el monitoreo, solicitar una recalibración y difundir estado, eventos y alertas.
+* `backend/monitoring_service.py`: ejecución del motor de visión en un hilo, estado compartido, recalibración aplicada por el worker y suscriptores con números de secuencia.
+* `backend/contracts.py`: contratos JSON para `MetricsSnapshot`, `Assessment`, `CalibrationStatus`, eventos, alertas y mensajes WebSocket.
+* `backend/app.py`: rutas REST, WebSocket, validación de `Host` y `Origin` locales y apagado ordenado del servicio.
+* `backend/__main__.py`: arranque del backend con uvicorn y la configuración del proyecto.
+* `backend/tests/`: 26 pruebas del servicio, la API y el WebSocket con un motor simulado, sin cámara.
+* `docs/validation/backend-camera.md`: validación manual del backend con cámara del 2026-11-30 (inicio, calibración, eventos, alertas por cierre, recalibración, parada y reinicio).
 * `vision/src/state_machine.py`: `FatigueStateMachine` con estados `NORMAL`, `WARNING` y `FATIGUE`, histéresis, sostenimiento temporal, motivos explicables y recuperación sostenida.
 * `vision/src/alert_manager.py`: `AlertManager` con deduplicación, cooldowns independientes por nivel y pausa sin alertas.
 * `vision/src/models.py`: `Assessment` con `changed`, `paused` y `alert_level`; `AlertEvent`; `PipelineUpdate.assessment` y `PipelineUpdate.alerts`.
@@ -42,6 +49,13 @@
 
 ### Changed
 
+- `vision/requirements.txt`: añadidos `fastapi==0.163.0` y `uvicorn[standard]==0.54.0`.
+- `vision/requirements-dev.txt`: añadido `httpx2==2.16.0` para las pruebas del cliente FastAPI.
+- `.github/workflows/ci.yml`: `compileall` incluye `backend/`.
+- `README.md`, `docs/SETUP.md`, `docs/PROJECT_STATUS.md`, `docs/MVP_SCOPE.md` y `PROJECT_CONTEXT.md`: estado, ejecución del backend, rutas REST/WebSocket y pendientes actualizados.
+- `docs/SETUP.md`: sección «Comprobación con cámara» y problemas comunes del backend (`/health`, `409` y `RUNNING` sin `snapshot`).
+- `MEMORY.md`: backend validado con cámara, arranque en frío y filtro pendiente de parpadeos anómalos.
+- Suite de pruebas ampliada de 195 a 221 casos.
 - Recuperación a `NORMAL` documentada como estricta: PERCLOS `< 0.12` sostenido 20 s y sin cierre `>= 1.5 s`; después de un cierre largo puede tardar aproximadamente 80 s en completarse.
 - `README.md`, `docs/PROJECT_STATUS.md`, `docs/MVP_SCOPE.md`, `docs/SETUP.md`, `docs/validation/M1.md`, `PROJECT_CONTEXT.md` y `MEMORY.md`: estado, contratos, reglas, alertas, panel y validación actualizados.
 - `docs/MVP_SCOPE.md` y `MEMORY.md`: alcance, decisiones y próximos pasos actualizados.

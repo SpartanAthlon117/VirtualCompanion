@@ -1,3 +1,5 @@
 opencv-contrib-python==4.14.0.94
 mediapipe==1.1.1
 numpy==2.2.6
+fastapi==0.163.0
+uvicorn[standard]==0.54.0

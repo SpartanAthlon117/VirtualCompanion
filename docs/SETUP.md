@@ -1,6 +1,6 @@
 # Guía de entorno y ejecución
 
-Esta es la guía canónica para preparar y ejecutar VirtualCompanion. **Windows con Python 3.13 (probado con 3.13.15)** es el entorno de referencia y de integración continua. En Linux se verificó parcialmente el 2026-11-02 un smoke test técnico (cámara, modelo, landmarks, EAR y calibración); la ejecución completa con ventana y la futura web aún no se han validado en Linux.
+Esta es la guía canónica para preparar y ejecutar VirtualCompanion. **Windows con Python 3.13 (probado con 3.13.15)** es el entorno de referencia y de integración continua. En Linux se verificó parcialmente el 2026-11-02 un smoke test técnico (cámara, modelo, landmarks, EAR y calibración); la ejecución completa con ventana y la web aún no se han validado en Linux.
 
 ## 1. Requisitos
 
@@ -57,7 +57,7 @@ python -m pip install -r vision/requirements.txt -r vision/requirements-dev.txt
 Comprobar las bibliotecas principales:
 
 ```powershell
-.\.venv\Scripts\python.exe -c "import cv2, mediapipe, numpy; print('OpenCV:', cv2.__version__); print('MediaPipe:', mediapipe.__version__); print('NumPy:', numpy.__version__)"
+.\.venv\Scripts\python.exe -c "import cv2, mediapipe, numpy, fastapi, uvicorn; print('OpenCV:', cv2.__version__); print('MediaPipe:', mediapipe.__version__); print('NumPy:', numpy.__version__); print('FastAPI:', fastapi.__version__); print('uvicorn:', uvicorn.__version__)"
 ```
 
 Se utiliza `opencv-contrib-python` para evitar conflictos con el `cv2` que requiere MediaPipe.
@@ -99,13 +99,74 @@ python vision/src/face_tracker.py
 
 `face_tracker.py` inicia la cámara, la calibración del EAR, la clasificación ocular, la detección de parpadeos y cierres prolongados, el cálculo de PERCLOS, la evaluación experimental de fatiga, el gestor de alertas y el overlay de métricas y estado. Para salir, pulsa `q`, `ESC` o cierra la ventana. `camera.py` solo utiliza `q`. La consola muestra líneas `EVENTO`, `ESTADO`, `ALERTA` y como máximo una línea `DEBUG` por segundo.
 
-En Linux se verificaron cámara, modelo, MediaPipe, EAR y calibración mediante un smoke test sin ventana. La ejecución de `face_tracker.py` con interfaz gráfica no se validó en esa sesión. La web local, FastAPI y SQLite todavía no forman parte del código.
+En Linux se verificaron cámara, modelo, MediaPipe, EAR y calibración mediante un smoke test sin ventana. La ejecución de `face_tracker.py` con interfaz gráfica no se validó en esa sesión. La web local y SQLite todavía no forman parte del código.
 
 ### Registro de eventos
 
 La ejecución crea `logs/virtualcompanion.log`, ruta definida en la sección `[logging]` de `config/default.toml`. El archivo rota al alcanzar `max_bytes` y conserva `backup_count` copias; se escribe en UTF-8 con el nivel configurado (`INFO` por defecto). El CLI registra eventos, cambios de estado y alertas en el archivo, y mantiene su salida por consola.
 
-## 7. Ejecutar las pruebas
+## 7. Backend local
+
+El backend expone la misma sesión de visión mediante una API local. Todavía no incluye interfaz visual ni persistencia.
+
+En Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend
+```
+
+En Linux, con el entorno activo:
+
+```bash
+python -m backend
+```
+
+El servicio escucha en `http://127.0.0.1:8000`, dirección y puerto definidos en la sección `[web]` de la configuración. La documentación interactiva de FastAPI está disponible en `/docs`.
+
+Rutas principales:
+
+- `GET /api/health`: comprobación del servicio.
+- `GET /api/monitoring`: último estado conocido.
+- `POST /api/monitoring/start`: inicia la sesión y abre la cámara.
+- `POST /api/monitoring/stop`: detiene la sesión y libera la cámara.
+- `POST /api/monitoring/recalibrate`: solicita una recalibración.
+- `WS /ws/monitoring`: difunde estado, eventos y alertas.
+
+El backend no abre la cámara hasta recibir una petición de inicio. Solo acepta encabezados `Host` y `Origin` locales. No guarda imágenes, video ni datos personales.
+
+### Comprobación con cámara
+
+Inicia el backend en una terminal y deja que permanezca en ejecución:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend
+```
+
+En otra terminal, inicia el monitoreo y consulta el estado:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/monitoring/start"
+Start-Sleep -Seconds 10
+Invoke-RestMethod "http://127.0.0.1:8000/api/monitoring"
+```
+
+El primer arranque abre la cámara y carga el modelo, por lo que puede tardar varios segundos. Un estado `RUNNING` con `snapshot: null` indica que el motor todavía no ha entregado el primer fotograma; espera unos segundos y repite la consulta. Después de la calibración, `calibration.completed` pasa a `true` y `calibration.progress` a `1.0`.
+
+Para observar los eventos en tiempo real, conecta un cliente al WebSocket `ws://127.0.0.1:8000/ws/monitoring`. El primer mensaje es un `state` completo y después llegan mensajes `state`, `event` y `alert`, todos con un número de `sequence`.
+
+Solicita una recalibración, detén la sesión y comprueba que el servicio sigue vivo:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/monitoring/recalibrate"
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/monitoring/stop"
+Invoke-RestMethod "http://127.0.0.1:8000/api/health"
+```
+
+La recalibración reinicia la calibración, las métricas y la máquina de estados. Tras `stop`, el `snapshot` conserva los últimos valores; lo relevante es que `status` sea `STOPPED`. Un nuevo `start` debe abrir la cámara y empezar una sesión desde cero: si el dispositivo no se hubiera liberado, el estado pasaría a `ERROR` con un mensaje de cámara.
+
+Los resultados observados en la validación del 2026-11-30 están en `docs/validation/backend-camera.md`.
+
+## 8. Ejecutar las pruebas
 
 Desde la raíz del repositorio:
 
@@ -115,13 +176,13 @@ Desde la raíz del repositorio:
 
 Las pruebas no requieren cámara. Ejecutar `pytest` desde `vision/` produce `ModuleNotFoundError: No module named 'vision'`; el directorio de trabajo debe ser la raíz.
 
-## 8. Integración continua
+## 9. Integración continua
 
-El flujo `.github/workflows/ci.yml` está configurado para Windows con Python 3.13. Instala las dependencias fijadas, verifica su consistencia con `pip check`, compila `vision/` con `compileall` y ejecuta `pytest`.
+El flujo `.github/workflows/ci.yml` está configurado para Windows con Python 3.13. Instala las dependencias fijadas, verifica su consistencia con `pip check`, compila `vision/`, `config/` y `backend/` con `compileall` y ejecuta `pytest`.
 
 Linux todavía no forma parte de la matriz de CI. La ejecución remota verificada es la #1 del 2026-10-23. La integración continua no sustituye la validación con cámara.
 
-## 9. Problemas comunes
+## 10. Problemas comunes
 
 ### No se encuentra el módulo `vision`
 
@@ -139,12 +200,25 @@ Comprueba que no esté siendo utilizada por otra aplicación y que el sistema te
 
 Confirma que estás usando Python 3.13 y el intérprete de `.venv`. No instales las dependencias globalmente.
 
-## 10. Documentos relacionados
+### `GET /health` devuelve 404
+
+La ruta de comprobación del backend es `GET /api/health`. No existe `/health`; un cliente externo que la solicite recibirá `404 Not Found`.
+
+### `409` al iniciar, detener o recalibrar
+
+`POST /api/monitoring/start` devuelve `409` si ya hay una sesión activa. `POST /api/monitoring/stop` y `POST /api/monitoring/recalibrate` devuelven `409` si el monitoreo no está en ejecución. Consulta `GET /api/monitoring` para conocer el estado actual.
+
+### `RUNNING` sin `snapshot`
+
+Es el arranque en frío: el servicio ya está en ejecución, pero la cámara y el modelo aún no han entregado el primer fotograma. Espera unos segundos. Si el estado sigue así después de ~30 s, revisa la cámara, el modelo y el registro del backend; un fallo real termina en `ERROR` con un mensaje en el campo `error`.
+
+## 11. Documentos relacionados
 
 - `README.md`: descripción, estado, instalación resumida y estructura.
 - `docs/MVP_SCOPE.md`: alcance del MVP, decisiones, contratos y backlog.
 - `docs/PROJECT_STATUS.md`: estado detallado, limitaciones y pendientes.
 - `docs/validation/M1.md`: smoke test técnico y limitaciones.
+- `docs/validation/backend-camera.md`: validación del backend con cámara del 2026-11-30.
 - `AGENTS.md`: reglas permanentes del proyecto.
 - `MEMORY.md`: memoria entre sesiones.
 - `CHANGELOG.md`: registro de cambios.
