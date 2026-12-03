@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Panel local experimental de indicadores oculares. No es diagnóstico ni prevención certificada.">
+  <title>VirtualCompanion · panel local</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#panel-en-vivo">Saltar al panel</a>
+
+  <header class="masthead">
+    <div>
+      <p class="system-note">Prototipo académico · sin cámara guardada</p>
+      <h1>VirtualCompanion</h1>
+      <p class="lede">Indicadores oculares y estado experimental de fatiga. No sustituye descanso, supervisión ni medidas de seguridad.</p>
+    </div>
+    <p class="connection" id="connection" aria-live="polite">WebSocket: sin conectar</p>
+  </header>
+
+  <main>
+    <section class="live-panel" id="panel-en-vivo" aria-labelledby="live-title">
+      <div class="section-heading">
+        <div>
+          <p class="system-note">Panel en vivo</p>
+          <h2 id="live-title">Estado actual</h2>
+        </div>
+        <p class="session-id">Sesión <span id="session-id">sin sesión</span></p>
+      </div>
+
+      <p class="disclaimer">Estimación experimental. No es un dispositivo médico ni una validación clínica.</p>
+
+      <div class="controls" aria-label="Controles de monitoreo">
+        <button type="button" id="start-button">Iniciar monitoreo</button>
+        <button type="button" id="stop-button" class="secondary">Detener</button>
+        <button type="button" id="recalibrate-button" class="secondary">Recalibrar</button>
+      </div>
+
+      <p class="notice" id="notice" role="status" aria-live="polite"></p>
+
+      <div class="instrument-grid">
+        <article class="instrument status-readout" id="monitoring-status" aria-live="polite">
+          <h3>Servicio</h3>
+          <p class="reading"><strong id="status-value">STOPPED</strong></p>
+          <p id="error-value" class="error-text"></p>
+        </article>
+
+        <article class="instrument state-readout" id="assessment" aria-live="polite">
+          <h3>Estado estimado</h3>
+          <p class="reading"><strong id="state-value">—</strong></p>
+          <p id="alert-value">Nivel: —</p>
+          <ul class="reasons" id="reasons-list"></ul>
+        </article>
+
+        <article class="instrument">
+          <h3>PERCLOS</h3>
+          <p class="reading"><strong id="perclos-value">—</strong></p>
+          <p id="perclos-window">ventana: —</p>
+        </article>
+
+        <article class="instrument">
+          <h3>EAR promedio</h3>
+          <p class="reading"><strong id="ear-value">—</strong></p>
+          <p id="eye-value">ojos: —</p>
+        </article>
+
+        <article class="instrument">
+          <h3>Parpadeos</h3>
+          <p class="reading"><strong id="blink-value">—</strong></p>
+          <p id="closed-value">cierre actual: —</p>
+        </article>
+
+        <article class="instrument">
+          <h3>Calibración</h3>
+          <p class="reading"><strong id="calibration-value">—</strong></p>
+          <p id="calibration-detail">muestras: —</p>
+        </article>
+      </div>
+
+      <section class="events" aria-labelledby="events-title">
+        <h3 id="events-title">Eventos recientes</h3>
+        <ol class="event-list" id="live-events"></ol>
+      </section>
+    </section>
+
+    <section class="history-panel" id="historial" aria-labelledby="history-title">
+      <div class="section-heading">
+        <div>
+          <p class="system-note">SQLite local</p>
+          <h2 id="history-title">Historial persistido</h2>
+        </div>
+        <button type="button" id="refresh-history" class="secondary">Actualizar historial</button>
+      </div>
+
+      <div class="history-layout">
+        <div class="sessions-pane">
+          <h3>Sesiones</h3>
+          <p id="history-notice" class="notice" aria-live="polite"></p>
+          <ol class="session-list" id="session-list"></ol>
+        </div>
+
+        <div class="detail-pane" id="session-detail" aria-live="polite">
+          <h3>Detalle de sesión</h3>
+          <p class="empty">Selecciona una sesión para ver sus evaluaciones y eventos.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Solo <code>127.0.0.1</code>. No se almacenan imágenes, video ni datos personales.</p>
+  </footer>
+</body>
+</html>

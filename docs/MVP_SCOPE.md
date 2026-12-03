@@ -3,7 +3,7 @@
 ## Estado del documento
 
 - Fecha: 2026-11-14
-- Estado: alcance acordado para el MVP. La máquina de estados y el gestor de alertas están implementados en el CLI; el backend local con FastAPI y WebSocket y la persistencia SQLite ya existen. La web y el avatar siguen pendientes.
+- Estado: alcance acordado para el MVP. La máquina de estados y el gestor de alertas están implementados en el CLI; el backend local con FastAPI y WebSocket, la persistencia SQLite y la página web local con historial ya existen. El avatar sigue pendiente.
 - Este documento describe lo que se va a construir. No afirma que todas las
   funcionalidades del MVP ya estén implementadas.
 
@@ -95,7 +95,7 @@ Responsabilidades:
 | `MonitoringService` | Une visión, métricas, estado, alertas, difusión y persistencia; implementado |
 | `FastAPI` | REST y WebSocket implementados; transmisión MJPEG pendiente |
 | `SQLite` | Sesiones, evaluaciones, eventos y alertas; implementado en `backend/storage.py` |
-| `web/` | Dashboard, historial y avatar 2D; pendiente |
+| `web/` | Dashboard local e historial implementados; avatar 2D pendiente |
 
 Directrices:
 
@@ -153,10 +153,14 @@ distribuye entre el motor de visión, la capa de contratos JSON del backend
 - `message`: texto para el usuario.
 - `occurred_at`: fecha y hora UTC.
 - `id`: identificador de la fila en `events`, asignado al persistir; también
-  se difunde por WebSocket. La API REST todavía no expone `session_id`.
+  se difunde por WebSocket. `session_id` se expone en el estado y en la API de
+  historial; los eventos/alertas en vivo no llevan `session_id` individual.
 
 Los eventos y las evaluaciones se asocian a una sesión en SQLite. La API REST
-aún no expone endpoints de historial; esa integración corresponde al dashboard.
+de solo lectura expone `GET /api/sessions`, `/api/sessions/{id}`,
+`/api/sessions/{id}/assessments`, `/api/sessions/{id}/events`.
+`GET /api/sessions` usa `limit=1..50`, default `50`. `MonitoringState` incluye
+`session_id`; `STOPPED` conserva el último `session_id`.
 
 ### `SessionSummary`
 
@@ -245,7 +249,7 @@ información.
 5. Implementar el gestor de alertas. **Completado.**
 6. Crear FastAPI con REST, WebSocket y MJPEG. **REST y WebSocket completados; MJPEG pendiente.**
 7. Crear el repositorio SQLite. **Completado: sesiones, evaluaciones, eventos y alertas, con pruebas e integración en el servicio.**
-8. Crear el dashboard web.
+8. Crear el dashboard web. **Completado: panel local `web/`, panel en vivo, historial SQLite, API de lectura, `session_id`, sin avatar.**
 9. Crear el avatar 2D.
 10. Integrar el flujo de extremo a extremo.
 11. Completar pruebas unitarias y de integración.

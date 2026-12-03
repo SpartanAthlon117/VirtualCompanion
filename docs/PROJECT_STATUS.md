@@ -6,7 +6,7 @@
 
 ## Hito actual
 
-**M1 — Visión por computadora básica, con evaluación experimental de fatiga y alertas en el CLI. Backend local inicial con FastAPI y WebSocket.**
+**M1 — Visión por computadora básica, con evaluación experimental de fatiga y alertas. Backend local con FastAPI y WebSocket, persistencia SQLite y página web local con historial.**
 
 ## Implementado
 
@@ -32,10 +32,10 @@
 - Integración de la evaluación y las alertas en `MetricsPipeline`, con `Assessment` y `AlertEvent` en cada actualización.
 - Panel de estado, nivel y motivo en el overlay, con indicador `(PAUSA)` y explicación del PERCLOS actual y el objetivo de recuperación.
 - Salida de cambios de estado (`ESTADO`) y alertas (`ALERTA`) en consola y en el archivo de log.
-- Suite de **248 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite e integración de la persistencia.
+- Suite de **258 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite, integración de la persistencia, API de historial y shell web.
 - Backend local con FastAPI y uvicorn: estado del monitoreo, inicio y parada de sesión, solicitud de recalibración y difusión de estado, eventos y alertas por WebSocket.
 - Servicio de monitoreo que ejecuta el motor en un hilo de trabajo, conserva el último estado y notifica a los suscriptores sin bloquear el event loop.
-- Contratos JSON para `MetricsSnapshot`, `Assessment`, `CalibrationStatus`, eventos y alertas, con números de secuencia en el WebSocket.
+- Contratos JSON para `MetricsSnapshot`, `Assessment`, `CalibrationStatus`, eventos, alertas, `session_id`, historial persistido y números de secuencia en el WebSocket.
 - Validación de `Host` y `Origin` locales y escucha exclusiva en `127.0.0.1`.
 - Pruebas del backend con un motor simulado, sin cámara ni MediaPipe.
 - Persistencia SQLite local (`backend/storage.py`) de sesiones, evaluaciones, eventos y alertas en `data/virtualcompanion.db`, sin imágenes ni video.
@@ -45,6 +45,9 @@
 - Alerta persistida con el `id` de su fila, también difundido por WebSocket.
 - Esquema versionado con `PRAGMA user_version`, WAL, `foreign_keys = ON` y `busy_timeout`; un fallo de escritura no detiene la visión.
 - 16 pruebas unitarias de almacenamiento y 10 de integración servicio-SQLite, además de la validación del intervalo de muestreo en la configuración.
+- API de solo lectura `GET /api/sessions`, `/api/sessions/{id}`, `/assessments`, `/events`; `session_id` en `MonitoringStatePayload` y WebSocket; `STOPPED` conserva el último `session_id`.
+- Página web local `web/` sin build ni npm: `GET /`, `styles.css`, `app.js`; panel en vivo, controles, reconexión WebSocket e historial de hasta 50 sesiones.
+- Pruebas de API de historial, `session_id`, límite 50, 404/422/503, shell web, ausencia de assets externos y sintaxis JS con `node --check`.
 - Registro de eventos en archivo con rotación por tamaño, nivel configurable y salida UTF-8 (`config/logging_setup.py`).
 - Flujo de integración continua verificado en GitHub Actions con Windows y Python 3.13 (`pip check`, `compileall` y `pytest`); ejecución #1 concluida con éxito el 2026-10-23.
 - Documentación de entorno consolidada en `docs/SETUP.md`.
@@ -71,24 +74,24 @@
 - El PERCLOS implementado es una versión simplificada basada en la proporción de tiempo con ojos cerrados; no aplica el criterio P80 ni ha sido validado para estimar fatiga.
 - La pérdida de rostro pausa el cálculo. En sesiones con pausas frecuentes, el mínimo de 20 s efectivos puede tardar más de lo esperado; conviene revisar el timeout de frescura y mostrar el tiempo de observación efectiva.
 - Solo se procesa un rostro.
-- Las alertas actuales son textuales y visuales en el CLI y el overlay; el audio y la presentación web aún no están implementados.
+- Las alertas actuales son textuales y visuales en el CLI, el overlay y la página web local; el audio aún no está implementado.
 - La recuperación a `NORMAL` es deliberadamente estricta: requiere PERCLOS `< 0.12` sostenido 20 s. Como la ventana de PERCLOS es de 60 s, después de un cierre largo pueden pasar aproximadamente 80 s antes de que el indicador salga de la ventana y se complete la recuperación. Los cierres `>= 1.5 s` reinician la espera.
 - En la prueba manual con cámara no se observó la recuperación porque el PERCLOS no bajó de 0.12 y continuaron los cierres largos. El comportamiento es coherente con la regla, pero la recuperación sostenida todavía debe verificarse.
 - La validación funcional controlada con cámara está pendiente; ya existe un smoke test técnico en Linux y un antecedente en Windows. La integración continua ejecuta pruebas sin hardware.
 - La verificación estática actual se limita a la compilación de sintaxis (`compileall`) y a la consistencia de dependencias (`pip check`); no incluye linter ni tipado.
 - No se ha adoptado todavía un linter o formatter porque el código existente no cuenta con una configuración acordada.
-- La página web, el avatar 2D, la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
-- El backend ya persiste sesiones, evaluaciones, eventos y alertas en SQLite, pero todavía no expone endpoints para consultar ese historial ni lo muestra en una interfaz. Un cliente WebSocket que se conecta tarde solo recibe el estado actual; el historial persistido se integrará con el dashboard.
-- La persistencia se verificó con un motor simulado. La inspección de una base generada con cámara real y la comprobación de la recuperación de eventos entre reinicios del backend quedan pendientes de una prueba coordinada.
+- El avatar 2D, la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
+- El backend ya persiste sesiones, evaluaciones, eventos y alertas en SQLite y expone endpoints de solo lectura. La página web local muestra panel en vivo e historial. Un cliente WebSocket que se conecta tarde solo recibe el estado actual; los eventos anteriores se consultan por API.
+- La persistencia se verificó con un motor simulado y con cámara real en dos ciclos `start→stop→start→stop`, con base temporal: dos sesiones `COMPLETED`, evaluaciones y eventos persistidos, WAL y `PRAGMA user_version=1`. La recuperación de eventos tras reiniciar el backend con una base real queda pendiente de comprobar.
 - El backend detiene la sesión ante un error de cámara o del motor; la reconexión automática queda pendiente.
 - La API no tiene autenticación porque el MVP solo escucha en `127.0.0.1`; exponerla en red requerirá HTTPS y autenticación.
 
 ## Pendiente
 
 - Verificación con cámara del backend: inicio, parada, recalibración y difusión por WebSocket.
-- Inspección de una base SQLite generada con cámara real y comprobación del cierre de sesiones entre reinicios.
-- Endpoints o consultas para exponer el historial persistido y su integración con el dashboard.
-- Página web local y avatar 2D.
+- Comprobación de la recuperación de eventos tras reiniciar el backend con una base SQLite real.
+- Validación visual/manual de la página web con navegador real; las pruebas automatizadas cubren servicio estático y contratos, no layout final.
+- Avatar 2D.
 - Transmisión MJPEG de la vista en vivo, sin grabación.
 - Validación funcional controlada de M1 (parpadeos, cierres prolongados, pérdida de rostro, gafas, distancias e iluminación) en Windows y Linux.
 - Verificación con cámara de la recuperación sostenida a `NORMAL`, del panel de estado y de la salida de alertas.

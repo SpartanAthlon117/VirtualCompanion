@@ -7,15 +7,20 @@ import contextlib
 import ipaddress
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.contracts import (
     HealthPayload,
     MonitoringStatePayload,
+    PersistedAssessmentPayload,
+    PersistedEventPayload,
+    SessionPayload,
     StateMessage,
     notification_message,
     state_payload,
@@ -25,11 +30,13 @@ from backend.monitoring_service import (
     Notification,
     StateNotification,
 )
+from backend.storage import Storage
 
 logger = logging.getLogger(__name__)
 
 _WEBSOCKET_QUEUE_SIZE = 64
 _WEBSOCKET_POLL_SECONDS = 0.25
+_WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
 
 def create_app(service: MonitoringService) -> FastAPI:
@@ -133,6 +140,44 @@ def create_app(service: MonitoringService) -> FastAPI:
 
         return state_payload(service.latest_state())
 
+    @app.get("/api/sessions", response_model=list[SessionPayload])
+    def list_sessions(
+        limit: int = Query(default=50, ge=1, le=50),
+    ) -> list[dict]:
+        """Devuelve hasta 50 sesiones recientes."""
+
+        storage = _storage_or_503(service)
+        return storage.list_sessions(limit=limit)
+
+    @app.get("/api/sessions/{session_id}", response_model=SessionPayload)
+    def get_session(session_id: int) -> dict:
+        """Devuelve una sesión persistida."""
+
+        storage = _storage_or_503(service)
+        return _session_or_404(storage, session_id)
+
+    @app.get(
+        "/api/sessions/{session_id}/assessments",
+        response_model=list[PersistedAssessmentPayload],
+    )
+    def list_session_assessments(session_id: int) -> list[dict]:
+        """Devuelve las evaluaciones de una sesión en orden temporal."""
+
+        storage = _storage_or_503(service)
+        _session_or_404(storage, session_id)
+        return storage.list_assessments(session_id)
+
+    @app.get(
+        "/api/sessions/{session_id}/events",
+        response_model=list[PersistedEventPayload],
+    )
+    def list_session_events(session_id: int) -> list[dict]:
+        """Devuelve los eventos de una sesión en orden temporal."""
+
+        storage = _storage_or_503(service)
+        _session_or_404(storage, session_id)
+        return storage.list_events(session_id)
+
     @app.websocket("/ws/monitoring")
     async def monitoring_stream(websocket: WebSocket) -> None:
         """Envía el estado, los eventos y las alertas en tiempo real."""
@@ -176,6 +221,15 @@ def create_app(service: MonitoringService) -> FastAPI:
             watcher.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await watcher
+
+    if not _WEB_DIR.is_dir():
+        raise RuntimeError(f"No se encontró el directorio web local: {_WEB_DIR}")
+
+    app.mount(
+        "/",
+        StaticFiles(directory=_WEB_DIR, html=True),
+        name="web",
+    )
 
     return app
 
@@ -249,6 +303,34 @@ async def _watch_disconnect(
         pass
     finally:
         disconnected.set()
+
+
+def _storage_or_503(service: MonitoringService) -> Storage:
+    """Devuelve el repositorio persistente o responde 503."""
+
+    storage = service.storage
+
+    if storage is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Persistencia SQLite no disponible.",
+        )
+
+    return storage
+
+
+def _session_or_404(storage: Storage, session_id: int) -> dict:
+    """Devuelve una sesión o responde 404."""
+
+    session = storage.get_session(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Sesión no encontrada.",
+        )
+
+    return session
 
 
 def _host_is_local(value: str | None) -> bool:

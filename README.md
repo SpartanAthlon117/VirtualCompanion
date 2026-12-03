@@ -4,7 +4,7 @@ Prototipo académico de acompañante virtual para el monitoreo de indicadores vi
 
 ## Estado
 
-En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket y la persistencia SQLite de sesiones, evaluaciones y eventos ya están implementados; la página web y el avatar 2D están en planificación.
+En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket, la persistencia SQLite de sesiones, evaluaciones y eventos y la página web local con historial ya están implementados; el avatar 2D sigue en planificación.
 
 ## Objetivo
 
@@ -19,11 +19,12 @@ Implementadas actualmente:
 * MediaPipe
 * FastAPI y uvicorn, para la API local
 * SQLite, mediante el módulo estándar `sqlite3`, para la persistencia local
+* HTML, CSS y JavaScript local, sin build ni npm
 * Git
 
 Planificadas para el MVP, aún no implementadas:
 
-* HTML, CSS y JavaScript
+* Avatar 2D
 
 Contempladas para etapas posteriores:
 
@@ -60,8 +61,9 @@ Actualmente se encuentran implementadas las siguientes capacidades:
 * Registro de eventos en archivo con rotación por tamaño (`config/logging_setup.py`).
 * Backend local con FastAPI y WebSocket para iniciar o detener el monitoreo, recalibrar y difundir estado, eventos y alertas.
 * Persistencia local en SQLite de sesiones, evaluaciones periódicas, eventos y alertas, sin almacenar imágenes, video ni datos personales.
+* Página web local en `web/` con panel en vivo, controles, reconexión WebSocket e historial persistido de hasta 50 sesiones por consulta.
 
-El motor de visión se ejecuta en un hilo de trabajo y la API no bloquea el event loop. El backend todavía no incluye interfaz visual ni transmisión de video.
+El motor de visión se ejecuta en un hilo de trabajo y la API no bloquea el event loop. El backend sirve la interfaz local; no incluye transmisión de video ni avatar.
 
 La clasificación del estado ocular utiliza el EAR promedio y un EAR de referencia obtenido durante la calibración.
 
@@ -123,7 +125,7 @@ La frecuencia de parpadeo y la ausencia de parpadeo no escalan el estado; se man
 
 `vision/src/alert_manager.py` emite una alerta solo al entrar en `WARNING` o `FATIGUE`, no en cada evaluación. Los cooldowns predeterminados son `30 s` para advertencias y `60 s` para alertas críticas. Una pausa por pérdida de rostro no emite alertas ni actualiza el estado recordado.
 
-Las alertas se muestran en consola y se registran en el archivo de log. También aparecen en el panel del overlay. El audio y la presentación web aún no están implementados.
+Las alertas se muestran en consola y se registran en el archivo de log. También aparecen en el panel del overlay y en la página web local. El audio aún no está implementado.
 
 ### Pérdida de rostro
 
@@ -149,7 +151,7 @@ La función `configure_logging()` es idempotente: al invocarla de nuevo cierra l
 
 ### Backend local
 
-`backend/` expone una API local para controlar el monitoreo y recibir su estado en tiempo real. Todavía no incluye interfaz visual ni transmisión de video.
+`backend/` expone una API local para controlar el monitoreo, consultar el historial persistido y recibir su estado en tiempo real. `web/` sirve el panel local sin build; no incluye transmisión de video ni avatar.
 
 | Ruta | Método | Función |
 |---|---|---|
@@ -158,9 +160,14 @@ La función `configure_logging()` es idempotente: al invocarla de nuevo cierra l
 | `/api/monitoring/start` | `POST` | Inicia la sesión y abre la cámara. |
 | `/api/monitoring/stop` | `POST` | Detiene la sesión y libera la cámara. |
 | `/api/monitoring/recalibrate` | `POST` | Solicita una recalibración. |
+| `/api/sessions` | `GET` | Devuelve sesiones recientes; `limit=1..50`, default `50`. |
+| `/api/sessions/{session_id}` | `GET` | Devuelve una sesión persistida. |
+| `/api/sessions/{session_id}/assessments` | `GET` | Devuelve evaluaciones en orden temporal. |
+| `/api/sessions/{session_id}/events` | `GET` | Devuelve eventos y alertas en orden temporal. |
 | `/ws/monitoring` | `WebSocket` | Difunde estado, eventos y alertas. |
+| `/` | `GET` | Sirve el panel web local `web/index.html`. |
 
-El WebSocket envía primero un mensaje `state` con el estado completo y después mensajes `state`, `event` o `alert`. Cada mensaje incluye un número de secuencia. Un cliente que se conecta tarde recibe el estado actual, pero no los eventos anteriores; para eso está el historial persistido en SQLite.
+El WebSocket envía primero un mensaje `state` con el estado completo y después mensajes `state`, `event` o `alert`. Cada mensaje incluye un número de secuencia. `state` incluye `session_id`. Un cliente que se conecta tarde recibe el estado actual, pero no los eventos anteriores; para eso está el historial persistido en SQLite y la API de lectura.
 
 La API solo acepta encabezados `Host` y `Origin` locales y escucha en `127.0.0.1`. No guarda imágenes, video ni datos personales. La cámara se abre únicamente al iniciar el monitoreo; las pruebas automatizadas usan un motor simulado y no requieren hardware.
 
@@ -178,7 +185,7 @@ Un fallo de escritura se registra en el log y no detiene la visión. En cambio, 
 
 ## Instalación y ejecución
 
-Windows es el entorno de referencia y de integración continua. Linux se verificó parcialmente el 2026-11-02 con un smoke test técnico (cámara, modelo, landmarks, EAR y calibración); la ejecución completa con ventana y la futura web aún no se han validado en Linux. La guía detallada está en [`docs/SETUP.md`](docs/SETUP.md).
+Windows es el entorno de referencia y de integración continua. Linux se verificó parcialmente el 2026-11-02 con un smoke test técnico (cámara, modelo, landmarks, EAR y calibración); la ejecución completa con ventana y la web local aún no se han validado en Linux. La guía detallada está en [`docs/SETUP.md`](docs/SETUP.md).
 
 ```powershell
 py -3.13 -m venv .venv
@@ -206,7 +213,7 @@ Ejecuta el backend local:
 .\.venv\Scripts\python.exe -m backend
 ```
 
-El servicio queda disponible en `http://127.0.0.1:8000`. La documentación interactiva de FastAPI está en `/docs`. El backend no abre la cámara hasta recibir `POST /api/monitoring/start`.
+El servicio queda disponible en `http://127.0.0.1:8000`. La documentación interactiva de FastAPI está en `/docs`. Abre `http://127.0.0.1:8000` para usar el panel local. El backend no abre la cámara hasta recibir `POST /api/monitoring/start`.
 
 Las versiones exactas de las dependencias están fijadas en `vision/requirements.txt` y `vision/requirements-dev.txt`.
 
@@ -218,7 +225,7 @@ Desde la raíz del repositorio:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-La suite incluye 248 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite e integración de la persistencia. Las pruebas del backend utilizan un motor simulado y bases temporales, y no abren la cámara.
+La suite incluye 258 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite, integración de la persistencia, API de historial y shell web. Las pruebas del backend utilizan un motor simulado y bases temporales, y no abren la cámara.
 
 El 2026-11-02 se ejecutó un smoke test técnico en Linux: 164 frames, 100 % con rostro, calibración completada con EAR de referencia `0.417989` y un parpadeo incidental. Los resultados y las limitaciones están en [`docs/validation/M1.md`](docs/validation/M1.md).
 
@@ -232,7 +239,7 @@ La validación funcional controlada de M1 sigue pendiente: 10 parpadeos, 3 cierr
 
 ## Calidad y CI
 
-El flujo `.github/workflows/ci.yml` está configurado para ejecutarse en Windows con Python 3.13. Instala las dependencias fijadas, verifica su consistencia con `pip check`, compila `vision/` y ejecuta `pytest`. Linux todavía no forma parte de la matriz.
+El flujo `.github/workflows/ci.yml` está configurado para ejecutarse en Windows con Python 3.13. Instala las dependencias fijadas, verifica su consistencia con `pip check`, compila `vision/`, `config/` y `backend/` y ejecuta `pytest`. Linux todavía no forma parte de la matriz.
 
 La verificación actual es funcional y sintáctica. No se ha adoptado todavía un linter o formatter porque el código existente no cuenta con una configuración acordada y su incorporación requiere una limpieza separada.
 
@@ -262,7 +269,7 @@ La verificación actual es funcional y sintáctica. No se ha adoptado todavía u
 * `docs/` — documentación técnica, alcance, estado y guía de entorno.
   * `docs/validation/` — resultados de validación con evidencia real.
 * `.github/workflows/` — integración continua.
-* `web/` — planificado para el MVP; todavía no existe.
+* `web/` — panel local HTML/CSS/JS sin build: `index.html`, `styles.css`, `app.js`.
 * `config/` — configuración externa y logging de la aplicación.
 * `AGENTS.md`, `PROJECT_CONTEXT.md`, `MEMORY.md` y `CHANGELOG.md` — reglas, contexto, memoria y registro de cambios.
 
@@ -270,9 +277,8 @@ La verificación actual es funcional y sintáctica. No se ha adoptado todavía u
 
 El alcance detallado está en [`docs/MVP_SCOPE.md`](docs/MVP_SCOPE.md). La secuencia prevista es:
 
-1. Verificar con cámara la recuperación sostenida a `NORMAL` y el panel de estado.
+1. Verificar con cámara la recuperación sostenida a `NORMAL`, el panel web y la salida de alertas.
 2. Cerrar la validación funcional controlada de M1 en Windows y Linux.
-3. Página web local con historial persistido sobre el backend existente.
-4. Avatar 2D pseudo-holográfico e integración del MVP.
-5. Alertas sonoras y presentación web de las alertas.
-6. Fase posterior: login de administrador único, avatar 3D/Unity, voz y validación con participantes.
+3. Avatar 2D pseudo-holográfico e integración del MVP.
+4. Alertas sonoras.
+5. Fase posterior: login de administrador único, avatar 3D/Unity, voz y validación con participantes.

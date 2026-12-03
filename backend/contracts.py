@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,6 +33,7 @@ MonitoringStatus = Literal[
 
 FatigueStateName = Literal["NORMAL", "WARNING", "FATIGUE"]
 AlertLevelName = Literal["NONE", "INFO", "WARNING", "CRITICAL"]
+SessionStatusName = Literal["RUNNING", "COMPLETED", "ABORTED"]
 
 
 class HealthPayload(BaseModel):
@@ -112,9 +113,46 @@ class MonitoringStatePayload(BaseModel):
     started_at: datetime | None = None
     updated_at: datetime | None = None
     error: str | None = None
+    session_id: int | None = None
     snapshot: SnapshotPayload | None = None
     calibration: CalibrationPayload | None = None
     assessment: AssessmentPayload | None = None
+
+
+class SessionPayload(BaseModel):
+    """Fila de una sesión persistida."""
+
+    id: int
+    started_at: datetime
+    ended_at: datetime | None = None
+    status: SessionStatusName
+    notes: str | None = None
+
+
+class PersistedAssessmentPayload(BaseModel):
+    """Evaluación persistida asociada a una sesión."""
+
+    id: int
+    session_id: int
+    captured_at: datetime
+    state: FatigueStateName
+    alert_level: AlertLevelName
+    ear: float | None = None
+    perclos: float | None = None
+    blink_rate: float | None = None
+    reasons: list[str]
+
+
+class PersistedEventPayload(BaseModel):
+    """Evento persistido asociado a una sesión."""
+
+    id: int
+    session_id: int
+    occurred_at: datetime
+    type: str
+    level: AlertLevelName
+    message: str
+    metrics: dict[str, Any]
 
 
 class StateMessage(BaseModel):
@@ -225,6 +263,7 @@ def state_payload(state: MonitoringState) -> MonitoringStatePayload:
         started_at=state.started_at,
         updated_at=state.updated_at,
         error=state.error,
+        session_id=state.session_id,
         snapshot=(
             snapshot_payload(state.snapshot)
             if state.snapshot is not None

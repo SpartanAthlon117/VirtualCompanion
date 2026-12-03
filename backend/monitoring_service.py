@@ -64,6 +64,7 @@ class MonitoringState:
     started_at: datetime | None = None
     updated_at: datetime | None = None
     error: str | None = None
+    session_id: int | None = None
     snapshot: MetricsSnapshot | None = None
     calibration: CalibrationStatus | None = None
     assessment: Assessment | None = None
@@ -164,12 +165,14 @@ class MonitoringService:
             self._recalibrate_event.clear()
 
             now = self._clock()
+            session_id = self._create_session(now)
+            self._session_id = session_id
             self._state = MonitoringState(
                 status=STATUS_STARTING,
                 started_at=now,
                 updated_at=now,
+                session_id=session_id,
             )
-            self._session_id = self._create_session(now)
             self._last_assessment_elapsed = None
             self._thread = threading.Thread(
                 target=self._run,
@@ -232,6 +235,12 @@ class MonitoringService:
 
             self._recalibrate_event.set()
             return True
+
+    @property
+    def storage(self) -> Storage | None:
+        """Repositorio persistente asociado al servicio."""
+
+        return self._storage
 
     def latest_state(self) -> MonitoringState:
         """Devuelve el último estado conocido."""

@@ -99,7 +99,7 @@ python vision/src/face_tracker.py
 
 `face_tracker.py` inicia la cámara, la calibración del EAR, la clasificación ocular, la detección de parpadeos y cierres prolongados, el cálculo de PERCLOS, la evaluación experimental de fatiga, el gestor de alertas y el overlay de métricas y estado. Para salir, pulsa `q`, `ESC` o cierra la ventana. `camera.py` solo utiliza `q`. La consola muestra líneas `EVENTO`, `ESTADO`, `ALERTA` y como máximo una línea `DEBUG` por segundo.
 
-En Linux se verificaron cámara, modelo, MediaPipe, EAR y calibración mediante un smoke test sin ventana. La ejecución de `face_tracker.py` con interfaz gráfica no se validó en esa sesión. La web local todavía no forma parte del código; la persistencia SQLite está disponible desde el backend.
+En Linux se verificaron cámara, modelo, MediaPipe, EAR y calibración mediante un smoke test sin ventana. La ejecución de `face_tracker.py` con interfaz gráfica no se validó en esa sesión. La web local está disponible desde el backend; la persistencia SQLite también.
 
 ### Registro de eventos
 
@@ -107,7 +107,7 @@ La ejecución crea `logs/virtualcompanion.log`, ruta definida en la sección `[l
 
 ## 7. Backend local
 
-El backend expone la misma sesión de visión mediante una API local. Todavía no incluye interfaz visual ni transmisión de video, pero persiste el historial en SQLite.
+El backend expone la misma sesión de visión mediante una API local. Sirve el panel web local en `/`, no incluye transmisión de video ni avatar, y persiste el historial en SQLite.
 
 En Windows:
 
@@ -121,7 +121,7 @@ En Linux, con el entorno activo:
 python -m backend
 ```
 
-El servicio escucha en `http://127.0.0.1:8000`, dirección y puerto definidos en la sección `[web]` de la configuración. La documentación interactiva de FastAPI está disponible en `/docs`.
+El servicio escucha en `http://127.0.0.1:8000`, dirección y puerto definidos en la sección `[web]` de la configuración. La documentación interactiva de FastAPI está disponible en `/docs`. Abre `http://127.0.0.1:8000` para usar el panel local.
 
 Rutas principales:
 
@@ -130,7 +130,18 @@ Rutas principales:
 - `POST /api/monitoring/start`: inicia la sesión y abre la cámara.
 - `POST /api/monitoring/stop`: detiene la sesión y libera la cámara.
 - `POST /api/monitoring/recalibrate`: solicita una recalibración.
+- `GET /api/sessions?limit=50`: sesiones recientes; `limit` `1..50`.
+- `GET /api/sessions/{session_id}`: sesión persistida.
+- `GET /api/sessions/{session_id}/assessments`: evaluaciones en orden temporal.
+- `GET /api/sessions/{session_id}/events`: eventos/alertas en orden temporal.
 - `WS /ws/monitoring`: difunde estado, eventos y alertas.
+- `GET /`: panel web local.
+
+### Panel web local
+
+`web/` contiene HTML, CSS y JavaScript sin build ni npm. El panel muestra `status`, `session_id`, `snapshot`, `calibration`, `assessment`, eventos recientes y controles `Iniciar`, `Detener`, `Recalibrar`. Usa `GET /api/monitoring`, `POST /api/monitoring/*` y WebSocket `/ws/monitoring`, con reconexión. No hay MJPEG ni avatar. La página muestra una advertencia: prototipo académico, no diagnóstico ni prevención certificada.
+
+`GET /api/monitoring` y los mensajes `state` del WebSocket incluyen `session_id`. `STOPPED` conserva el `session_id` de la última sesión para consultar su historial. La API de historial es de solo lectura y devuelve `404` si la sesión no existe, `422` si `limit` no es `1..50` y `503` si no hay persistencia.
 
 El backend no abre la cámara hasta recibir una petición de inicio. Solo acepta encabezados `Host` y `Origin` locales. No guarda imágenes, video ni datos personales; solo métricas, eventos y alertas.
 
@@ -185,7 +196,7 @@ Invoke-RestMethod "http://127.0.0.1:8000/api/health"
 
 La recalibración reinicia la calibración, las métricas y la máquina de estados. Tras `stop`, el `snapshot` conserva los últimos valores; lo relevante es que `status` sea `STOPPED`. Un nuevo `start` debe abrir la cámara y empezar una sesión desde cero: si el dispositivo no se hubiera liberado, el estado pasaría a `ERROR` con un mensaje de cámara.
 
-Los resultados observados en la validación del 2026-11-30 están en `docs/validation/backend-camera.md`. La persistencia SQLite se comprobó con un motor simulado: sesión `COMPLETED`, una evaluación y los eventos `BLINK` y `FATIGUE_WARNING` con su `id`. La inspección de una base generada con cámara real queda pendiente de una prueba coordinada.
+Los resultados observados en la validación del 2026-11-30 están en `docs/validation/backend-camera.md`. La persistencia SQLite se comprobó con un motor simulado (sesión `COMPLETED`, una evaluación y eventos con `id`) y con cámara real en dos ciclos `start→stop→start→stop` sobre una base temporal: dos sesiones `COMPLETED`, evaluaciones y eventos persistidos, WAL y `PRAGMA user_version=1`. La recuperación de eventos tras reiniciar el backend con una base real queda pendiente.
 
 ## 8. Ejecutar las pruebas
 

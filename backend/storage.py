@@ -326,7 +326,7 @@ class Storage:
 
         return dict(row) if row is not None else None
 
-    def list_sessions(self, *, limit: int = 100) -> list[dict[str, Any]]:
+    def list_sessions(self, *, limit: int = 50) -> list[dict[str, Any]]:
         """Devuelve las sesiones más recientes."""
 
         if limit <= 0:

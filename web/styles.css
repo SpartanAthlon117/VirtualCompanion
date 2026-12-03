@@ -1,0 +1,369 @@
+/* VirtualCompanion: panel instrumental local, sin framework. */
+:root {
+  --paper: #f3f0e8;
+  --ink: #172423;
+  --panel: #fffdf7;
+  --accent: #24544d;
+  --signal: #b24a32;
+  --line: #d9d2c2;
+  --quiet: #5a6561;
+  --focus: #7d3e2d;
+  --space: 1rem;
+  font-family: "Candara", "Segoe UI", "Aptos", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 1rem;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgb(36 84 77 / 15%);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    linear-gradient(90deg, rgb(23 36 35 / 4%) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--paper);
+}
+
+button {
+  font: inherit;
+}
+
+button {
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--panel);
+  padding: 0.65rem 1rem;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+button:hover {
+  border-color: var(--signal);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 0.5rem 1rem;
+}
+
+.skip-link:focus {
+  top: 1rem;
+  z-index: 2;
+}
+
+.masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem 2rem;
+  align-items: end;
+  padding: 1.5rem clamp(1rem, 4vw, 3rem);
+  border-bottom: 3px solid var(--ink);
+  background: var(--panel);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0.35rem;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.55rem;
+  text-wrap: balance;
+}
+
+h3 {
+  margin-bottom: 0.4rem;
+  font-size: 1rem;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 72ch;
+  margin-bottom: 0;
+  color: var(--quiet);
+}
+
+.system-note {
+  margin-bottom: 0.25rem;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.connection {
+  margin-bottom: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+main {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.live-panel,
+.history-panel {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  scroll-margin-top: 1rem;
+}
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.session-id {
+  margin-bottom: 0.35rem;
+  color: var(--quiet);
+}
+
+.disclaimer,
+.notice,
+.empty,
+footer {
+  color: var(--quiet);
+}
+
+.disclaimer {
+  max-width: 80ch;
+  margin-bottom: 1rem;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.notice {
+  padding: 0.6rem 0.75rem;
+  border-left: 4px solid var(--accent);
+  background: rgb(36 84 77 / 8%);
+}
+
+.error-text {
+  color: var(--signal);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.instrument-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  margin-top: 1rem;
+}
+
+.instrument {
+  min-width: 0;
+  padding: 0.9rem;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.instrument p {
+  margin-bottom: 0.35rem;
+}
+
+.reading {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-readout strong {
+  color: var(--accent);
+}
+
+.state-readout strong {
+  color: var(--signal);
+}
+
+.reasons {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.events {
+  margin-top: 1.25rem;
+}
+
+.event-list,
+.session-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-list li,
+.session-list li {
+  border-top: 1px solid var(--line);
+  padding: 0.55rem 0;
+}
+
+.event-list .event-type,
+.session-list .session-status {
+  font-weight: 700;
+}
+
+.history-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.4fr);
+  gap: 1rem;
+}
+
+.sessions-pane,
+.detail-pane {
+  min-width: 0;
+}
+
+.detail-pane {
+  border-left: 1px solid var(--line);
+  padding-left: 1rem;
+}
+
+.session-list button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid transparent;
+}
+
+.session-list button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: rgb(36 84 77 / 8%);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem;
+}
+
+th {
+  color: var(--quiet);
+}
+
+td {
+  font-variant-numeric: tabular-nums;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  padding: 1rem clamp(1rem, 4vw, 3rem) 2rem;
+}
+
+@media (max-width: 880px) {
+  .masthead,
+  .history-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .instrument-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-pane {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding-left: 0;
+    padding-top: 1rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .instrument-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .controls {
+    display: grid;
+  }
+
+  .connection {
+    justify-self: start;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
