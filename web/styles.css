@@ -357,13 +357,200 @@ footer {
   }
 }
 
+/* Colores del acompañante virtual (avatar 2D). */
+:root {
+  --avatar-stopped: var(--quiet);
+  --avatar-calibrating: #1f6f8b;
+  --avatar-normal: #2e7d4c;
+  --avatar-warning: #b26a00;
+  --avatar-fatigue: var(--signal);
+  --avatar-error: #a01e1e;
+  --avatar-head: #e8e2d0;
+  --avatar-line: var(--ink);
+}
+
+.avatar-panel {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.avatar-wrap {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 240px;
+}
+
+.avatar-svg {
+  width: min(260px, 80vw);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 6%));
+}
+
+.head {
+  fill: var(--avatar-head);
+}
+
+.eye {
+  fill: var(--avatar-head);
+}
+
+.pupil {
+  fill: var(--avatar-line);
+}
+
+.aura {
+  opacity: 0;
+}
+
+.avatar--normal .aura,
+.avatar--warning .aura,
+.avatar--fatigue .aura,
+.avatar--calibrating .aura {
+  opacity: 0.35;
+}
+
+.avatar--normal { color: var(--avatar-normal); }
+.avatar--warning { color: var(--avatar-warning); }
+.avatar--fatigue { color: var(--avatar-fatigue); }
+.avatar--error { color: var(--avatar-error); }
+.avatar--stopped { color: var(--avatar-stopped); }
+.avatar--calibrating { color: var(--avatar-calibrating); }
+.avatar--paused { color: var(--avatar-calibrating); }
+
+.avatar--normal .head,
+.avatar--warning .head,
+.avatar--fatigue .head,
+.avatar--calibrating .head,
+.avatar--paused .head,
+.avatar--error .head {
+  fill: var(--avatar-head);
+  stroke: currentColor;
+}
+
+.avatar--normal .pupil,
+.avatar--warning .pupil,
+.avatar--fatigue .pupil,
+.avatar--calibrating .pupil,
+.avatar--paused .pupil,
+.avatar--error .pupil {
+  fill: currentColor;
+}
+
+.avatar--stopped .pupil {
+  fill: var(--avatar-stopped);
+}
+
+.avatar--stopped .eye,
+.avatar--stopped .brow,
+.avatar--stopped .mouth {
+  stroke: var(--avatar-stopped);
+}
+
+.avatar--stopped .head {
+  stroke: var(--avatar-stopped);
+}
+
+.avatar-status {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--quiet);
+}
+
+.avatar--normal ~ .avatar-status,
+.avatar--normal + .avatar-status,
+.avatar-wrap .avatar--normal + .avatar-status,
+.avatar-panel .avatar-status {
+  color: currentColor;
+}
+
+/* Animaciones del avatar (respetan prefers-reduced-motion). */
+@keyframes vc-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.35; }
+  50% { transform: scale(1.12); opacity: 0.55; }
+}
+
+@keyframes vc-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.06); }
+  96% { transform: scaleY(1); }
+}
+
+@keyframes vc-alert-flash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.avatar--normal .aura {
+  animation: vc-pulse 3s ease-in-out infinite;
+}
+
+.avatar--warning .aura {
+  animation: vc-pulse 2s ease-in-out infinite;
+}
+
+.avatar--fatigue .aura,
+.avatar--error .aura {
+  animation: vc-pulse 1.2s ease-in-out infinite;
+}
+
+.avatar--normal .pupil {
+  animation: vc-blink 5s ease-in-out infinite;
+}
+
+.avatar--warning .pupil {
+  animation: vc-blink 3s ease-in-out infinite;
+}
+
+.avatar--fatigue .pupil {
+  animation: vc-blink 2s ease-in-out infinite;
+}
+
+.avatar--error .pupil {
+  animation: vc-alert-flash 0.5s ease-in-out infinite;
+}
+
+.avatar--error .head {
+  animation: vc-alert-flash 0.5s ease-in-out infinite;
+}
+
+.eyes--closed .eye {
+  transform: scaleY(0.08);
+  transform-origin: center;
+}
+
+.eyes--closed .pupil {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
+  .avatar--normal .aura,
+  .avatar--warning .aura,
+  .avatar--fatigue .aura,
+  .avatar--error .aura,
+  .avatar--calibrating .aura,
+  .avatar--normal .pupil,
+  .avatar--warning .pupil,
+  .avatar--fatigue .pupil,
+  .avatar--error .pupil,
+  .avatar--calibrating .pupil {
+    animation: none !important;
+  }
+  .eyes--closed .eye {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .avatar-wrap {
+    min-height: 200px;
+  }
+  .avatar-svg {
+    width: min(200px, 90vw);
   }
 }
