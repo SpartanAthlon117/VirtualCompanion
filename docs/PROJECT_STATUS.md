@@ -32,7 +32,7 @@
 - Integración de la evaluación y las alertas en `MetricsPipeline`, con `Assessment` y `AlertEvent` en cada actualización.
 - Panel de estado, nivel y motivo en el overlay, con indicador `(PAUSA)` y explicación del PERCLOS actual y el objetivo de recuperación.
 - Salida de cambios de estado (`ESTADO`) y alertas (`ALERTA`) en consola y en el archivo de log.
-- Suite de **258 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite, integración de la persistencia, API de historial y shell web.
+- Suite de **259 pruebas automatizadas** para métricas, calibración, presencia de rostro, parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, alertas, integración, overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite, integración de la persistencia, API de historial y shell web.
 - Backend local con FastAPI y uvicorn: estado del monitoreo, inicio y parada de sesión, solicitud de recalibración y difusión de estado, eventos y alertas por WebSocket.
 - Servicio de monitoreo que ejecuta el motor en un hilo de trabajo, conserva el último estado y notifica a los suscriptores sin bloquear el event loop.
 - Contratos JSON para `MetricsSnapshot`, `Assessment`, `CalibrationStatus`, eventos, alertas, `session_id`, historial persistido y números de secuencia en el WebSocket.
@@ -80,7 +80,7 @@
 - La validación funcional controlada con cámara está pendiente; ya existe un smoke test técnico en Linux y un antecedente en Windows. La integración continua ejecuta pruebas sin hardware.
 - La verificación estática actual se limita a la compilación de sintaxis (`compileall`) y a la consistencia de dependencias (`pip check`); no incluye linter ni tipado.
 - No se ha adoptado todavía un linter o formatter porque el código existente no cuenta con una configuración acordada.
-- El avatar 2D, la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
+- El módulo de avatar 2D existe en `web/avatar.js` (SVG, sin dependencias), pero está desactivado de la interfaz activa hasta una fase posterior; la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
 - El backend ya persiste sesiones, evaluaciones, eventos y alertas en SQLite y expone endpoints de solo lectura. La página web local muestra panel en vivo e historial. Un cliente WebSocket que se conecta tarde solo recibe el estado actual; los eventos anteriores se consultan por API.
 - La persistencia se verificó con un motor simulado y con cámara real en dos ciclos `start→stop→start→stop`, con base temporal: dos sesiones `COMPLETED`, evaluaciones y eventos persistidos, WAL y `PRAGMA user_version=1`. La recuperación de eventos tras reiniciar el backend con una base real queda pendiente de comprobar.
 - El backend detiene la sesión ante un error de cámara o del motor; la reconexión automática queda pendiente.
@@ -91,7 +91,7 @@
 - Verificación con cámara del backend: inicio, parada, recalibración y difusión por WebSocket.
 - Comprobación de la recuperación de eventos tras reiniciar el backend con una base SQLite real.
 - Validación visual/manual de la página web con navegador real; las pruebas automatizadas cubren servicio estático y contratos, no layout final.
-- Avatar 2D.
+- Reincorporar el avatar 2D (módulo creado y corregido, hoy desactivado).
 - Transmisión MJPEG de la vista en vivo, sin grabación.
 - Validación funcional controlada de M1 (parpadeos, cierres prolongados, pérdida de rostro, gafas, distancias e iluminación) en Windows y Linux.
 - Verificación con cámara de la recuperación sostenida a `NORMAL`, del panel de estado y de la salida de alertas.

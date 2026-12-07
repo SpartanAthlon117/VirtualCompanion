@@ -13,7 +13,7 @@ aporte.
 - Recuperación: ventana PERCLOS de 60 s; tras un cierre largo pueden pasar ~80 s. El panel muestra PERCLOS y objetivo.
 - Suite **259 pruebas** (195 visión + 1 configuración + 26 backend previas + 16 almacenamiento + 10 persistencia + 8 API historial + 3 shell web). `compileall`. `node --check web/app.js` y `web/avatar.js`.
 - **Validado con cámara (2026-11-30)**: start→calibración→eventos→stop→start→stop; cierre 1.5001 s → `WARNING`, cierre 3.0 s → `FATIGUE`; recalibración reinicia métricas; `stop` ~1.3 s y libera la cámara. Arranque en frío hasta ~16 s con `RUNNING` y `snapshot: null`.
-- **Git**: tareas 2–4 en `origin/master`; esta corrección de estabilidad de la interfaz se registra en commit local. Push solo con autorización.
+- **Git**: tareas 2–4 y la corrección de estabilidad de la interfaz (`1c44fcd`) en `origin/master`. Push solo con autorización.
 
 ## Decisiones (y por qué)
 - **Gobernanza**: `AGENTS.md` reglas permanentes; `MEMORY.md` diario ≤50 líneas.
