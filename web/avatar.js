@@ -3,6 +3,15 @@
 // Reacciona a estado, evaluación, calibración, eventos y alertas.
 
 export function createAvatar(container) {
+  if (!container) {
+    return {
+      mount: () => null,
+      update() {},
+      event() {},
+      alert() {},
+    };
+  }
+
   const prefersReduced = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
   ).matches;
@@ -11,7 +20,7 @@ export function createAvatar(container) {
   svg.setAttribute("viewBox", "0 0 200 220");
   svg.setAttribute("aria-label", "Acompañante virtual");
   svg.setAttribute("role", "img");
-  svg.className = "avatar-svg avatar--stopped";
+  svg.setAttribute("class", "avatar-svg avatar--stopped");
 
   const ns = "http://www.w3.org/2000/svg";
 
@@ -123,9 +132,17 @@ export function createAvatar(container) {
   };
 
   let activeFlashTimer = null;
+  let currentVisual = "stopped";
+
+  function applyVisualClass(extraClass) {
+    const classes = ["avatar-svg", `avatar--${currentVisual}`];
+    if (extraClass) classes.push(extraClass);
+    svg.setAttribute("class", classes.join(" "));
+  }
 
   function setVisualClass(status) {
-    svg.className = `avatar-svg avatar--${status}`;
+    currentVisual = status;
+    applyVisualClass();
     statusText.textContent = labels[status] || labels.STOPPED;
 
     if (status === "stopped" || status === "fatigue") {
@@ -137,13 +154,13 @@ export function createAvatar(container) {
 
   function flash(kind) {
     if (activeFlashTimer) return;
-    const previous = svg.className;
-    svg.className = `avatar-svg avatar--flash-${kind}`;
-    statusText.textContent =
-      kind === "alert" ? "Alerta" : labels.EVENT || "Evento";
+    const previousText = statusText.textContent;
+    applyVisualClass(`is-flashing-${kind}`);
+    statusText.textContent = kind === "alert" ? "Alerta" : "Evento";
     activeFlashTimer = setTimeout(() => {
       activeFlashTimer = null;
-      svg.className = previous;
+      applyVisualClass();
+      statusText.textContent = previousText;
     }, 900);
   }
 

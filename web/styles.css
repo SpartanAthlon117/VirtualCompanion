@@ -528,6 +528,14 @@ footer {
   opacity: 0;
 }
 
+.avatar-svg.is-flashing-event {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.avatar-svg.is-flashing-alert {
+  animation: vc-alert-flash 0.5s ease-in-out 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .avatar--normal .aura,
   .avatar--warning .aura,
@@ -543,6 +551,9 @@ footer {
   }
   .eyes--closed .eye {
     transform: none !important;
+  }
+  .avatar-svg.is-flashing-alert {
+    animation: none !important;
   }
 }
 

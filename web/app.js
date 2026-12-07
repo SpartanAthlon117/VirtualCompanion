@@ -1,5 +1,3 @@
-import { createAvatar } from "./avatar.js";
-
 const els = {
   connection: document.querySelector("#connection"),
   notice: document.querySelector("#notice"),
@@ -25,7 +23,6 @@ const els = {
   start: document.querySelector("#start-button"),
   stop: document.querySelector("#stop-button"),
   recalibrate: document.querySelector("#recalibrate-button"),
-  avatarContainer: document.querySelector(".avatar-container"),
 };
 
 const state = {
@@ -158,12 +155,6 @@ function renderState(payload) {
   }
 
   updateButtons();
-
-  avatar.update(
-    state.monitoringStatus,
-    payload.assessment,
-    payload.calibration,
-  );
 }
 
 function renderLiveEvents() {
@@ -279,10 +270,8 @@ function handleMessage(message) {
     }
   } else if (message.type === "event") {
     pushLiveEvent(message.payload, "event");
-    avatar.event(message.payload);
   } else if (message.type === "alert") {
     pushLiveEvent(message.payload, "alert");
-    avatar.alert(message.payload);
   }
 }
 
@@ -515,8 +504,6 @@ els.refreshHistory.addEventListener("click", refreshHistory);
 els.start.addEventListener("click", startMonitoring);
 els.stop.addEventListener("click", stopMonitoring);
 els.recalibrate.addEventListener("click", recalibrate);
-
-const avatar = createAvatar(els.avatarContainer);
 
 window.addEventListener("beforeunload", () => {
   if (state.socket) state.socket.close();

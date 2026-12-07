@@ -5,14 +5,15 @@ aporte.
 ## Estado actual
 - **M1 de visión + evaluación experimental**: webcam → MediaPipe → EAR → calibración → `OPEN`/`CLOSED` → parpadeos, cierres y PERCLOS → `FatigueStateMachine` → `AlertManager` → CLI/panel/log. `MetricsPipeline` puro, `VisionEngine` síncrono y CLI separados.
 - **Backend local validado con cámara**: `backend/` expone FastAPI + WebSocket con `MonitoringService` (motor en hilo), contratos JSON y pruebas con motor simulado. Inicia/detiene, recalibra y difunde estado/eventos/alertas.
-- **Persistencia + página web (tarea 3)**: `session_id` aditivo; `STOPPED` conserva último id; `GET /api/sessions` `limit=1..50` default 50; API de solo lectura `/api/sessions/{id}`, `/assessments`, `/events`; `web/` sin build/npm sirve panel en vivo + historial; sin avatar.
+- **Persistencia + página web (tarea 3)**: `session_id` aditivo; `STOPPED` conserva último id; `GET /api/sessions` `limit=1..50` default 50; API de solo lectura `/api/sessions/{id}`, `/assessments`, `/events`; `web/` sin build/npm sirve panel en vivo + historial.
+- **Avatar (tarea 4)**: `web/avatar.js` 2D pseudo-holográfico creado pero **desactivado** de la interfaz activa hasta una fase posterior; corregido `svg.className` → `setAttribute("class", …)`, guardia para contenedor ausente y `app.js?v=2`.
 - **Persistencia validada con cámara real**: base temporal separada; dos ciclos `start→stop→start→stop`; dos sesiones `COMPLETED`, ninguna `RUNNING`; evaluaciones y eventos persistidos; `CALIBRATION_COMPLETED`, `BLINK`, `RECALIBRATION_REQUESTED`; `PRAGMA user_version=1`; WAL; no se creó base en el repo ni se guardaron imágenes/video. En esta prueba no hubo alertas de fatiga.
 - Reglas: `WARNING` con PERCLOS `>= 0.20` 10 s o cierre `>= 1.5 s`; `FATIGUE` con `>= 0.30` 10 s o cierre `>= 3.0 s`; `NORMAL` con PERCLOS `< 0.12` 20 s y sin cierre `>= 1.5 s`. Umbrales experimentales.
 - Alertas solo al entrar en `WARNING`/`FATIGUE`; cooldowns 30/60 s; pausa sin alertas. Frecuencia y ausencia de parpadeo solo informan.
 - Recuperación: ventana PERCLOS de 60 s; tras un cierre largo pueden pasar ~80 s. El panel muestra PERCLOS y objetivo.
-- Suite **258 pruebas** (195 visión + 1 configuración + 26 backend previas + 16 almacenamiento + 10 persistencia + 8 API historial + 2 shell web). `compileall`. `node --check web/app.js`.
+- Suite **259 pruebas** (195 visión + 1 configuración + 26 backend previas + 16 almacenamiento + 10 persistencia + 8 API historial + 3 shell web). `compileall`. `node --check web/app.js` y `web/avatar.js`.
 - **Validado con cámara (2026-11-30)**: start→calibración→eventos→stop→start→stop; cierre 1.5001 s → `WARNING`, cierre 3.0 s → `FATIGUE`; recalibración reinicia métricas; `stop` ~1.3 s y libera la cámara. Arranque en frío hasta ~16 s con `RUNNING` y `snapshot: null`.
-- **Git**: tarea 2 (SQLite) en commit local `700a3cb`; tarea 3 en commit local; sin push. Push solo con autorización.
+- **Git**: tareas 2–4 en `origin/master`; esta corrección de estabilidad de la interfaz se registra en commit local. Push solo con autorización.
 
 ## Decisiones (y por qué)
 - **Gobernanza**: `AGENTS.md` reglas permanentes; `MEMORY.md` diario ≤50 líneas.
@@ -36,4 +37,4 @@ aporte.
 ## Próximos pasos
 - Filtrar parpadeos de duración anómala (artefactos de 1–2 frames) en las métricas.
 - Validar visualmente la página web con navegador real; verificar recuperación tras reiniciar backend.
-- Avatar 2D, MJPEG y audio; después validación controlada en Windows/Linux.
+- Avatar 2D, MJPEG y audio; después validación controlada en Windows/Linux. El avatar permanece desactivado hasta reincorporarlo.

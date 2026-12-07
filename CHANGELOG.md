@@ -139,7 +139,10 @@
 
 ### Fixed
 
-- `vision/src/blink_detector.py`: corrección de la codificación de los docstrings (mojibake) y eliminación del BOM, preservando la lógica y las pruebas existentes.
+* `web/`: la interfaz activa vuelve a ser estable; el avatar se retira de `index.html` y `app.js` hasta una fase posterior y `app.js` se sirve como `/app.js?v=2` para evitar cachés antiguas.
+* `web/avatar.js`: los cambios de clase del SVG usan `setAttribute("class", …)` en lugar de `svg.className` (de solo lectura en módulos estrictos) y `createAvatar` devuelve un no-op si falta el contenedor; el módulo queda inactivo y listo para reincorporarse.
+* `backend/tests/test_web.py`: prueba de regresión que comprueba que el avatar no está cableado en el shell y que `/avatar.js` sigue disponible.
+* `vision/src/blink_detector.py`: corrección de la codificación de los docstrings (mojibake) y eliminación del BOM, preservando la lógica y las pruebas existentes.
 - `vision/src/face_tracker.py`: los landmarks incompletos o los resultados obsoletos se tratan como ausencia de rostro, no como ojos cerrados.
 - `vision/src/blink_detector.py`: un cierre ocular interrumpido por la pérdida de rostro ya no se contabiliza como parpadeo.
 
