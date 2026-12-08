@@ -22,6 +22,7 @@
 * `web/app.js`: panel en vivo, `POST` controles, WebSocket con `state`/`event`/`alert`, `sequence`, reconexión, renderizado seguro con `textContent`, historial persistido y accesibilidad básica.
 * `backend/tests/test_web.py`: pruebas de shell local, assets, no sombreado de `/api`, no assets externos.
 * `docs/validation/backend-camera.md`: validación manual del backend con cámara del 2026-11-30 (inicio, calibración, eventos, alertas por cierre, recalibración, parada y reinicio).
+* `docs/validation/web-restart.md`: validación manual del panel web, la persistencia y el reinicio del backend con la base real del 2026-12-07 (sesión `COMPLETED`, reinicio abrupto y sesión huérfana `ABORTED`).
 * `vision/src/state_machine.py`: `FatigueStateMachine` con estados `NORMAL`, `WARNING` y `FATIGUE`, histéresis, sostenimiento temporal, motivos explicables y recuperación sostenida.
 * `vision/src/alert_manager.py`: `AlertManager` con deduplicación, cooldowns independientes por nivel y pausa sin alertas.
 * `vision/src/models.py`: `Assessment` con `changed`, `paused` y `alert_level`; `AlertEvent`; `PipelineUpdate.assessment` y `PipelineUpdate.alerts`.

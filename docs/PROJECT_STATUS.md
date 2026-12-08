@@ -2,11 +2,11 @@
 
 ## Fecha
 
-2026-11-14
+2026-12-08
 
 ## Hito actual
 
-**M1 — Visión por computadora básica, con evaluación experimental de fatiga y alertas. Backend local con FastAPI y WebSocket, persistencia SQLite y página web local con historial.**
+**M1 — Visión por computadora básica, con evaluación experimental de fatiga y alertas. Backend local con FastAPI y WebSocket, persistencia SQLite y página web local con historial. Persistencia y recuperación tras reinicio validadas con la base real; avatar 2D creado pero desactivado.**
 
 ## Implementado
 
@@ -58,6 +58,7 @@
 - **Prueba manual de PERCLOS en Linux (2026-11-03):** calibración completada con 59 muestras. PERCLOS apareció tras 20 s de observación efectiva, descendió con ojos abiertos (14.2 % a 12.5 %), aumentó durante un cierre de 0.936 s (12.5 % a 15.7 %) y respetó las pausas por pérdida de rostro. Se registraron 13 parpadeos y ningún cierre prolongado. El operador confirmó que la línea se ve sin problemas y que cubrir la cámara detiene los cálculos.
 - **Segunda prueba manual de PERCLOS (2026-11-04):** calibración completada con 54 muestras; la sesión terminó a los 30.18 s con PERCLOS en `--` porque las pausas impidieron acumular 20 s efectivos. La calibración (`Completada: True`, 54 muestras) y el contador de parpadeos (de 4 a 8) se conservaron tras las pérdidas de rostro; solo se reinició el cierre en curso, por diseño. No se produjeron errores.
 - **Prueba manual en Windows (2026-11-10):** aplicación completa con cámara, 79 muestras de calibración y PERCLOS visible a los 20.02 s (33.8 %, con descenso a 24.9 % y ascenso a 37.3 % durante los cierres). Se registraron dos cierres prolongados (1.514 s y 1.520 s), pérdida y recuperación de rostro a los 21.07 s y salida limpia. El conteo de 13 parpadeos incluía dos cierres largos; con la regla vigente habría sido 11. No se guardaron imágenes ni video.
+- **Panel web y reinicio del backend (2026-12-07):** la interfaz queda estable tras retirar el avatar de la interfaz activa y versionar `/app.js?v=2`. La sesión #12 `COMPLETED` (6 evaluaciones, 18 eventos) sobrevivió a un reinicio abrupto; una sesión huérfana (#13) pasó a `ABORTED`; 0 sesiones `RUNNING`. Ver `docs/validation/web-restart.md`.
 - **Prueba manual de evaluación y alertas con cámara:** se observaron `WARNING` con un cierre de 1.519 s y `FATIGUE` con un cierre de 3.0 s, junto con las alertas de advertencia y crítica. El PERCLOS mínimo fue 13.8 % a los 41.98 s y después se mantuvo entre 20.7 % y 31.8 %, por lo que la recuperación a `NORMAL` no llegó a activarse; los cierres largos también reiniciaron la espera. El panel muestra desde entonces el PERCLOS actual y el objetivo de recuperación. No se guardaron imágenes ni video.
 - **Smoke test técnico en Windows (2026-10-23):** 20 frames leídos, 7 con rostro, EAR promedio `0.339` y rango `0.283–0.396`. No se guardaron imágenes ni video.
 - **Alcance:** los smoke tests verifican cámara, modelo, landmarks, EAR, calibración y clasificación básica. No sustituyen la validación funcional controlada de parpadeos, cierres prolongados, recuperación ante pérdida de rostro, gafas, distancias e iluminación.
@@ -82,15 +83,14 @@
 - No se ha adoptado todavía un linter o formatter porque el código existente no cuenta con una configuración acordada.
 - El módulo de avatar 2D existe en `web/avatar.js` (SVG, sin dependencias), pero está desactivado de la interfaz activa hasta una fase posterior; la exportación CSV, la transmisión MJPEG, el audio, PostgreSQL, la voz y Unity aún no están implementados.
 - El backend ya persiste sesiones, evaluaciones, eventos y alertas en SQLite y expone endpoints de solo lectura. La página web local muestra panel en vivo e historial. Un cliente WebSocket que se conecta tarde solo recibe el estado actual; los eventos anteriores se consultan por API.
-- La persistencia se verificó con un motor simulado y con cámara real en dos ciclos `start→stop→start→stop`, con base temporal: dos sesiones `COMPLETED`, evaluaciones y eventos persistidos, WAL y `PRAGMA user_version=1`. La recuperación de eventos tras reiniciar el backend con una base real queda pendiente de comprobar.
+- La persistencia se verificó con un motor simulado y con cámara real en dos ciclos `start→stop→start→stop`, con base temporal: dos sesiones `COMPLETED`, evaluaciones y eventos persistidos, WAL y `PRAGMA user_version=1`. La recuperación tras reiniciar el backend con la base real se verificó el 2026-12-07, incluida una sesión huérfana que pasó a `ABORTED`.
 - El backend detiene la sesión ante un error de cámara o del motor; la reconexión automática queda pendiente.
 - La API no tiene autenticación porque el MVP solo escucha en `127.0.0.1`; exponerla en red requerirá HTTPS y autenticación.
 
 ## Pendiente
 
 - Verificación con cámara del backend: inicio, parada, recalibración y difusión por WebSocket.
-- Comprobación de la recuperación de eventos tras reiniciar el backend con una base SQLite real.
-- Validación visual/manual de la página web con navegador real; las pruebas automatizadas cubren servicio estático y contratos, no layout final.
+- Revisión de layout y accesibilidad de la página web; la validación visual básica del 2026-12-07 confirmó el panel en vivo, pero no sustituye una revisión de diseño.
 - Reincorporar el avatar 2D (módulo creado y corregido, hoy desactivado).
 - Transmisión MJPEG de la vista en vivo, sin grabación.
 - Validación funcional controlada de M1 (parpadeos, cierres prolongados, pérdida de rostro, gafas, distancias e iluminación) en Windows y Linux.
@@ -105,6 +105,7 @@
 - `docs/MVP_SCOPE.md`: alcance del MVP, decisiones, contratos y backlog.
 - `docs/SETUP.md`: guía canónica de entorno y ejecución.
 - `docs/validation/M1.md`: resultados del smoke test técnico y limitaciones.
+- `docs/validation/web-restart.md`: validación del panel web, la persistencia y el reinicio del backend (2026-12-07).
 - `AGENTS.md`: reglas permanentes del proyecto.
 - `MEMORY.md`: memoria entre sesiones.
 - `CHANGELOG.md`: registro de cambios.

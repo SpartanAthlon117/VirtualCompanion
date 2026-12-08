@@ -4,7 +4,7 @@ Prototipo académico de acompañante virtual para el monitoreo de indicadores vi
 
 ## Estado
 
-En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket, la persistencia SQLite de sesiones, evaluaciones y eventos y la página web local con historial ya están implementados; el avatar 2D sigue en planificación.
+En desarrollo. M1 de visión implementado, con evaluación experimental de fatiga y alertas en el CLI. El backend local con FastAPI y WebSocket, la persistencia SQLite de sesiones, evaluaciones y eventos y la página web local con historial ya están implementados; el módulo de avatar 2D existe pero está desactivado hasta una fase posterior.
 
 ## Objetivo
 
@@ -225,7 +225,7 @@ Desde la raíz del repositorio:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-La suite incluye 258 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite, integración de la persistencia, API de historial y shell web. Las pruebas del backend utilizan un motor simulado y bases temporales, y no abren la cámara.
+La suite incluye 259 pruebas de métricas geométricas, calibración, presencia de rostro, detección de parpadeos, cierres prolongados, PERCLOS, configuración, logging, pipeline, motor, máquina de estados, gestor de alertas, integración de la evaluación, formato y panel del overlay, clasificación ocular, servicio de monitoreo, API REST, WebSocket, almacenamiento SQLite, integración de la persistencia, API de historial y shell web. Las pruebas del backend utilizan un motor simulado y bases temporales, y no abren la cámara.
 
 El 2026-11-02 se ejecutó un smoke test técnico en Linux: 164 frames, 100 % con rostro, calibración completada con EAR de referencia `0.417989` y un parpadeo incidental. Los resultados y las limitaciones están en [`docs/validation/M1.md`](docs/validation/M1.md).
 
@@ -249,6 +249,7 @@ La verificación actual es funcional y sintáctica. No se ha adoptado todavía u
 * [`docs/SETUP.md`](docs/SETUP.md) — guía canónica de entorno y ejecución.
 * [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) — estado actual, limitaciones y pendientes.
 * [`docs/validation/M1.md`](docs/validation/M1.md) — smoke test técnico y limitaciones.
+* [`docs/validation/web-restart.md`](docs/validation/web-restart.md) — panel web, persistencia y reinicio del backend (2026-12-07).
 * [`docs/VirtualCompanion_SETUP.md`](docs/VirtualCompanion_SETUP.md) — referencia histórica; redirige a la guía canónica.
 * [`AGENTS.md`](AGENTS.md) — reglas permanentes del proyecto.
 * [`MEMORY.md`](MEMORY.md) — memoria entre sesiones.
@@ -277,8 +278,8 @@ La verificación actual es funcional y sintáctica. No se ha adoptado todavía u
 
 El alcance detallado está en [`docs/MVP_SCOPE.md`](docs/MVP_SCOPE.md). La secuencia prevista es:
 
-1. Verificar con cámara la recuperación sostenida a `NORMAL`, el panel web y la salida de alertas.
+1. Verificar con cámara la recuperación sostenida a `NORMAL` y la salida de alertas.
 2. Cerrar la validación funcional controlada de M1 en Windows y Linux.
-3. Avatar 2D pseudo-holográfico e integración del MVP.
+3. Reincorporar el avatar 2D pseudo-holográfico (módulo creado y desactivado) e integrar el MVP.
 4. Alertas sonoras.
 5. Fase posterior: login de administrador único, avatar 3D/Unity, voz y validación con participantes.
